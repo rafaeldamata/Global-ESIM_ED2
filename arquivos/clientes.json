@@ -3725,8 +3725,8 @@
     "esim": "GSIM-00000339",
     "pacote": 202,
     "status": "ativo",
-    "ultimo_pais": "BR",
-    "ultimo_acesso": "2026-11-21T20:06:01.187564+00:00"
+    "ultimo_pais": "EG",
+    "ultimo_acesso": "2026-11-30T14:30:31.871725+00:00"
   },
   {
     "cpf": 20967037000,
@@ -11000,14 +11000,36 @@
     "ultimo_acesso": "2026-11-21T20:06:01.187564+00:00"
   },
   {
-    "cpf": "51225174520",
+    "cpf": 51225174520,
     "posicao": 1000,
     "nome": "Marcos Souza da Mata",
     "email": "marcos1234@gmail.com",
     "esim": "GSIM-00001001",
     "pacote": 301,
     "status": "ativo",
-    "ultimo_pais": "IT",
-    "ultimo_acesso": "2026-11-22T20:19:24.706204+00:00"
+    "ultimo_pais": "CH",
+    "ultimo_acesso": "2026-11-30T15:12:06.331014+00:00"
+  },
+  {
+    "cpf": 7203311538,
+    "posicao": 1001,
+    "nome": "Rafael da Mata",
+    "email": "rafaelmata@gmail.com",
+    "esim": "GSIM-00001002",
+    "pacote": 102,
+    "status": "ativo",
+    "ultimo_pais": "BR",
+    "ultimo_acesso": "2026-11-21T21:00:57.439695+00:00"
+  },
+  {
+    "cpf": 10247914592,
+    "posicao": 1002,
+    "nome": "Victor César",
+    "email": "teste@gmail.com",
+    "esim": "GSIM-00001003",
+    "pacote": 101,
+    "status": "bloqueado_suspeita",
+    "ultimo_pais": "BR",
+    "ultimo_acesso": "2026-11-26T11:44:21.143466+00:00"
   }
 ]

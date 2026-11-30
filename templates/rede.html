@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rede internacional | GlobalSIM</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>#mapa { height: min(70vh, 650px); min-height: 400px; }</style>
+</head>
+<body class="min-h-screen bg-slate-950 p-4 text-slate-100 sm:p-8">
+<main class="mx-auto max-w-6xl">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div><p class="text-sm font-bold uppercase tracking-widest text-cyan-300">Etapa 3 · Grafo ponderado</p><h1 class="mt-1 text-3xl font-black">Rede internacional GlobalSIM</h1><p class="mt-2 text-slate-300">Países são vértices; as conexões exibem latência simulada em ms.</p></div>
+        <a href="/" class="rounded-xl border border-white/20 px-4 py-2 font-semibold">Início</a>
+    </header>
+
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+    {% if mensagens %}<div class="mb-5 space-y-2">{% for categoria, mensagem in mensagens %}<p role="alert" class="rounded-xl border px-4 py-3 font-semibold {{ 'border-red-400/40 bg-red-950 text-red-100' if categoria == 'erro' else 'border-emerald-400/40 bg-emerald-950 text-emerald-100' }}">{{ mensagem }}</p>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    <div class="mb-5 grid gap-5 lg:grid-cols-2">
+        <section class="rounded-2xl bg-white p-5 text-slate-900">
+            <h2 class="mb-1 text-lg font-black">Cadastrar conexão</h2>
+            <p class="mb-4 text-sm text-slate-600">Escolha países cadastrados na Tabela Hash e informe a latência simulada.</p>
+            {% if paises|length >= 2 %}
+            <form action="/rede/conexoes" method="post" class="grid gap-3 sm:grid-cols-2">
+                <label class="text-sm font-bold">País de origem
+                    <select id="origem-conexao" name="origem" required class="mt-1 block w-full rounded-lg border px-3 py-2">{% for p in paises %}<option value="{{ p.codigo }}">{{ p.codigo }} · {{ p.pais }}</option>{% endfor %}</select>
+                </label>
+                <label class="text-sm font-bold">País de destino
+                    <select id="destino-conexao" name="destino" required class="mt-1 block w-full rounded-lg border px-3 py-2">{% for p in paises %}<option value="{{ p.codigo }}">{{ p.codigo }} · {{ p.pais }}</option>{% endfor %}</select>
+                </label>
+                <label class="text-sm font-bold sm:col-span-2">Latência simulada (ms)
+                    <input type="number" name="latencia_ms" min="0.1" step="0.1" required placeholder="Ex.: 85" class="mt-1 block w-full rounded-lg border px-3 py-2">
+                </label>
+                <button class="rounded-lg bg-cyan-700 px-4 py-2 font-bold text-white hover:bg-cyan-800 sm:col-span-2">Salvar conexão</button>
+            </form>
+            {% else %}<p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Cadastre pelo menos dois países na Tabela Hash antes de criar conexões.</p>{% endif %}
+        </section>
+
+        <section class="rounded-2xl bg-white p-5 text-slate-900">
+            <h2 class="mb-1 text-lg font-black">Calcular rota · Dijkstra</h2>
+            <p class="mb-4 text-sm text-slate-600">Encontra o caminho cuja soma das latências é mínima.</p>
+            <form method="get" action="/rede" class="grid gap-3 sm:grid-cols-2">
+                <label class="text-sm font-bold">País de origem
+                    <select name="origem_rota" required class="mt-1 block w-full rounded-lg border px-3 py-2">{% for p in paises %}<option value="{{ p.codigo }}" {{ 'selected' if origem_rota == p.codigo else '' }}>{{ p.codigo }} · {{ p.pais }}</option>{% endfor %}</select>
+                </label>
+                <label class="text-sm font-bold">País de destino
+                    <select name="destino_rota" required class="mt-1 block w-full rounded-lg border px-3 py-2">{% for p in paises %}<option value="{{ p.codigo }}" {{ 'selected' if destino_rota == p.codigo else '' }}>{{ p.codigo }} · {{ p.pais }}</option>{% endfor %}</select>
+                </label>
+                <button class="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800 sm:col-span-2">Calcular menor rota</button>
+            </form>
+            {% if origem_rota and destino_rota %}
+                {% if resultado_rota %}<p class="mt-4 rounded-lg bg-emerald-50 p-3 text-emerald-950"><strong>Rota:</strong> {{ resultado_rota.caminho|join(' → ') }}<br><strong>Latência total:</strong> {{ resultado_rota.latencia_ms|round(1) }} ms</p>
+                {% else %}<p class="mt-4 rounded-lg bg-amber-50 p-3 text-amber-950">Não existe caminho entre {{ origem_rota }} e {{ destino_rota }} na rede atual.</p>{% endif %}
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="mb-5 rounded-2xl bg-white p-5 text-slate-900">
+        <h2 class="mb-3 text-lg font-black">Percorrer a rede · BFS e DFS</h2>
+        <form method="get" action="/rede" class="flex flex-wrap items-end gap-3">
+            <label class="text-sm font-bold">País inicial
+                <select name="origem_percurso" required class="mt-1 block rounded-lg border px-3 py-2">{% for p in paises %}<option value="{{ p.codigo }}" {{ 'selected' if origem_percurso == p.codigo else '' }}>{{ p.codigo }} · {{ p.pais }}</option>{% endfor %}</select>
+            </label>
+            <button name="algoritmo" value="bfs" class="rounded-lg bg-cyan-700 px-4 py-2 font-bold text-white">Executar BFS</button>
+            <button name="algoritmo" value="dfs" class="rounded-lg bg-indigo-700 px-4 py-2 font-bold text-white">Executar DFS</button>
+            <a href="/rede" class="rounded-lg border px-4 py-2 font-semibold">Limpar resultados</a>
+        </form>
+        {% if percurso is not none %}<p class="mt-4 rounded-lg bg-slate-100 p-3"><strong>{{ algoritmo|upper }}:</strong> {{ percurso|join(' → ') if percurso else 'Origem não encontrada.' }}</p>{% endif %}
+    </section>
+
+    <section class="rounded-2xl bg-white p-3 text-slate-900 sm:p-5"><div id="mapa" class="rounded-xl"></div><p class="px-1 pt-3 text-xs text-slate-500">Mapa base © OpenStreetMap. Coordenadas e latências são dados simulados da aplicação.</p></section>
+    <section class="mt-5 rounded-2xl border border-white/10 bg-white/5 p-5">
+        <h2 class="mb-3 text-lg font-bold">Conexões cadastradas</h2>
+        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{% for a in dados_grafo.arestas %}<div class="rounded-lg bg-white/5 px-3 py-2">{{ a.origem }} ↔ {{ a.destino }} <span class="float-right font-mono text-cyan-200">{{ a.latencia_ms|round(1) }} ms</span></div>{% else %}<p>A rede ainda não possui conexões.</p>{% endfor %}</div>
+    </section>
+</main>
+<script>
+const origemConexao = document.getElementById('origem-conexao');
+const destinoConexao = document.getElementById('destino-conexao');
+function atualizarDestinosConexao() {
+    for (const opcao of destinoConexao.options) opcao.disabled = opcao.value === origemConexao.value;
+    if (destinoConexao.value === origemConexao.value) {
+        const alternativa = [...destinoConexao.options].find(opcao => !opcao.disabled);
+        if (alternativa) destinoConexao.value = alternativa.value;
+    }
+}
+origemConexao.addEventListener('change', atualizarDestinosConexao);
+atualizarDestinosConexao();
+
+const rede = {{ dados_grafo|tojson }};
+const mapa = L.map('mapa').setView([10, -20], 2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap'}).addTo(mapa);
+const vertices = Object.fromEntries(rede.vertices.map(v => [v.codigo, v]));
+const caminho = {{ (caminho_mapa or [])|tojson }};
+const arestasCaminho = new Set(caminho.slice(1).map((codigo, i) => [caminho[i], codigo].sort().join('-')));
+rede.arestas.forEach(a => {
+    const u = vertices[a.origem], v = vertices[a.destino];
+    if (!u || !v || u.latitude == null || v.latitude == null) return;
+    const selecionada = arestasCaminho.has([a.origem, a.destino].sort().join('-'));
+    L.polyline([[u.latitude, u.longitude], [v.latitude, v.longitude]], {color: selecionada ? '#e11d48' : '#475569', weight: selecionada ? 5 : 2, opacity: .8}).bindTooltip(`${a.origem} ↔ ${a.destino}: ${a.latencia_ms} ms`).addTo(mapa);
+});
+rede.vertices.forEach(v => {
+    if (v.latitude == null || v.longitude == null) return;
+    const selecionado = caminho.includes(v.codigo);
+    L.circleMarker([v.latitude, v.longitude], {radius: selecionado ? 9 : 7, color: selecionado ? '#be123c' : '#0369a1', fillColor: selecionado ? '#fb7185' : '#38bdf8', fillOpacity: .9}).bindPopup(`<strong>${v.pais || v.codigo} (${v.codigo})</strong>`).addTo(mapa);
+});
+</script>
+</body>
+</html>

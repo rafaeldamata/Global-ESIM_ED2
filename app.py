@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Flask, flash, redirect, render_template, request, url_for
 from estrutura.arvore_b import ArvoreB
+from estrutura.grafo import Grafo
 from estrutura.gerador_clientes import PACOTES, gerar_clientes
 from estrutura.tabela_hash import TabelaHash
 
@@ -10,6 +11,8 @@ from persistencia import (
     carregar_dados,
     salvar_clientes,
     salvar_dados,
+    carregar_rede,
+    salvar_rede,
 )
 
 app = Flask(__name__)
@@ -20,6 +23,11 @@ tabela_paises = TabelaHash(tamanho)
 dados_iniciais = carregar_dados()
 for pais in dados_iniciais:
     tabela_paises.inserir(pais)
+
+dados_rede = carregar_rede()
+grafo_rede = Grafo(dados_rede.get("vertices", []), dados_rede.get("arestas", []))
+grafo_rede.sincronizar_paises(dados_iniciais)
+salvar_rede(grafo_rede.serializar())
 
 arvore_clientes = ArvoreB(grau_minimo=3)
 df_clientes = carregar_clientes()
@@ -191,7 +199,12 @@ def consulta_integrada():
             resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "bloqueado": True}
             flash("eSIM bloqueado por suspeita. Revise o cadastro antes de liberar.", "erro")
         else:
-            pais_anterior = tabela_paises.buscar(str(cliente.get("ultimo_pais", "")))
+            origem = str(cliente.get("ultimo_pais", "")).strip().upper()
+            rota = grafo_rede.dijkstra(origem, destino)
+            if rota is None:
+                flash(f"Não existe rota de rede entre {origem or 'origem desconhecida'} e {destino}.", "erro")
+                return render_template("consulta.html", resultado=None, dados_grafo=grafo_rede.serializar())
+
             try:
                 ultimo_acesso = datetime.fromisoformat(str(cliente["ultimo_acesso"]))
                 if ultimo_acesso.tzinfo is None:
@@ -200,18 +213,17 @@ def consulta_integrada():
                 ultimo_acesso = datetime.now(timezone.utc) - timedelta(days=1)
 
             intervalo = datetime.now(timezone.utc) - ultimo_acesso
-            salto_suspeito = (
-                pais_anterior is not None
-                and pais_anterior["regiao"] != pais["regiao"]
-                and timedelta(0) <= intervalo < timedelta(hours=2)
-            )
+            quantidade_saltos = len(rota["caminho"]) - 1
+            # Heurística didática: em menos de 2h, uma transição que exige
+            # atravessar ao menos duas conexões da rede é marcada para revisão.
+            salto_suspeito = timedelta(0) <= intervalo < timedelta(hours=2) and quantidade_saltos >= 2
 
             if salto_suspeito:
                 df_clientes.at[posicao, "status"] = "bloqueado_suspeita"
                 salvar_clientes(df_clientes)
                 cliente["status"] = "bloqueado_suspeita"
-                resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "bloqueado": True}
-                flash("ALERTA ANTIFRAUDE: salto entre regiões em menos de 2 horas. eSIM bloqueado no arquivo físico.", "erro")
+                resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "pacote": PACOTES.get(int(cliente.get("pacote", 0))), "bloqueado": True, "rota": rota, "origem": origem, "destino": destino, "motivo_antifraude": f"Transição de {quantidade_saltos} conexões em menos de 2 horas."}
+                flash("ALERTA ANTIFRAUDE: a topologia indica uma transição de múltiplas conexões em menos de 2 horas. eSIM bloqueado para revisão.", "erro")
             else:
                 agora_iso = datetime.now(timezone.utc).isoformat()
                 df_clientes.at[posicao, "ultimo_pais"] = destino
@@ -219,28 +231,92 @@ def consulta_integrada():
                 salvar_clientes(df_clientes)
                 cliente["ultimo_pais"] = destino
                 cliente["ultimo_acesso"] = agora_iso
-                resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "bloqueado": False}
+                resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "pacote": PACOTES.get(int(cliente.get("pacote", 0))), "bloqueado": False, "rota": rota, "origem": origem, "destino": destino}
                 flash(f"Consulta aprovada! Cliente localizado na posição física #{posicao} via Árvore B.", "sucesso")
 
-    return render_template("consulta.html", resultado=resultado)
+    return render_template("consulta.html", resultado=resultado, dados_grafo=grafo_rede.serializar())
+
+
+@app.route("/rede")
+def visualizar_rede():
+    dados = grafo_rede.serializar()
+    algoritmo = request.args.get("algoritmo", "").lower()
+    origem_percurso = request.args.get("origem_percurso", "").strip().upper()
+    percurso = None
+    if algoritmo in {"bfs", "dfs"} and origem_percurso:
+        percurso = grafo_rede.bfs(origem_percurso) if algoritmo == "bfs" else grafo_rede.dfs(origem_percurso)
+
+    origem_rota = request.args.get("origem_rota", "").strip().upper()
+    destino_rota = request.args.get("destino_rota", "").strip().upper()
+    resultado_rota = None
+    if origem_rota and destino_rota:
+        resultado_rota = grafo_rede.dijkstra(origem_rota, destino_rota)
+    caminho_mapa = resultado_rota["caminho"] if resultado_rota else (percurso or [])
+    return render_template(
+        "rede.html",
+        dados_grafo=dados,
+        paises=tabela_paises.listar_paises(),
+        algoritmo=algoritmo,
+        origem_percurso=origem_percurso,
+        percurso=percurso,
+        origem_rota=origem_rota,
+        destino_rota=destino_rota,
+        resultado_rota=resultado_rota,
+        caminho_mapa=caminho_mapa,
+    )
+
+
+@app.route("/rede/conexoes", methods=["POST"])
+def cadastrar_conexao():
+    origem = request.form.get("origem", "").strip().upper()
+    destino = request.form.get("destino", "").strip().upper()
+    try:
+        latencia = float(request.form.get("latencia_ms", ""))
+        if tabela_paises.buscar(origem) is None or tabela_paises.buscar(destino) is None:
+            raise ValueError("Selecione países cadastrados na Tabela Hash.")
+        grafo_rede.adicionar_aresta(origem, destino, latencia)
+    except ValueError as erro:
+        flash(str(erro) or "Informe uma latência numérica positiva.", "erro")
+    else:
+        salvar_rede(grafo_rede.serializar())
+        flash(f"Conexão {origem} ↔ {destino} cadastrada com latência de {latencia:g} ms.", "sucesso")
+    return redirect(url_for("visualizar_rede"))
 
 @app.route("/inserir_pais", methods=["POST"])
 def inserir():
     codigo_limpo = request.form.get("codigo", "").strip().upper()
-    
+    latitude_txt = request.form.get("latitude", "").strip()
+    longitude_txt = request.form.get("longitude", "").strip()
+    if bool(latitude_txt) != bool(longitude_txt):
+        flash("Informe latitude e longitude juntas, ou deixe ambas vazias.", "erro")
+        return redirect("/")
+    coordenadas = {}
+    if latitude_txt and longitude_txt:
+        try:
+            latitude, longitude = float(latitude_txt), float(longitude_txt)
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise ValueError
+        except ValueError:
+            flash("Coordenadas inválidas. Latitude: -90 a 90; longitude: -180 a 180.", "erro")
+            return redirect("/")
+        coordenadas = {"latitude": latitude, "longitude": longitude}
+
     novo_pais = {
         "codigo": codigo_limpo,
         "ddi": request.form.get("ddi"),
         "pais": request.form.get("pais"),
         "regiao": request.form.get("regiao"),
         "operadora": request.form.get("operadora"),
-        "tecnologia": request.form.get("tecnologia")
+        "tecnologia": request.form.get("tecnologia"),
+        **coordenadas,
     }
 
     inserido = tabela_paises.inserir(novo_pais)
 
     if inserido:
         salvar_dados(tabela_paises.listar_paises())
+        grafo_rede.sincronizar_paises(tabela_paises.listar_paises())
+        salvar_rede(grafo_rede.serializar())
     
     return redirect("/listagem_paises")
 
@@ -268,6 +344,8 @@ def alterar_pais():
     
     if alterado:
         salvar_dados(tabela_paises.listar_paises())
+        grafo_rede.sincronizar_paises(tabela_paises.listar_paises())
+        salvar_rede(grafo_rede.serializar())
         
     return redirect("/listagem_paises")
 
@@ -278,8 +356,10 @@ def remover_pais():
 
     if removido:
         salvar_dados(tabela_paises.listar_paises())
+        grafo_rede.sincronizar_paises(tabela_paises.listar_paises())
+        salvar_rede(grafo_rede.serializar())
         
     return redirect("/listagem_paises")
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True,port=5001)

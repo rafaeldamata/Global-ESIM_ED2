@@ -3,11 +3,11 @@ import random
 import pandas as pd
 
 PACOTES = {
-    101: {"nome": "Américas Essencial", "franquia_gb": 5},
-    102: {"nome": "Américas Plus", "franquia_gb": 15},
-    201: {"nome": "Europa Essencial", "franquia_gb": 5},
-    202: {"nome": "Europa Plus", "franquia_gb": 15},
-    301: {"nome": "Global", "franquia_gb": 30},
+    101: {"nome": "Américas Essencial", "franquia_gb": 5, "validade_dias": 15},
+    102: {"nome": "Américas Plus", "franquia_gb": 15, "validade_dias": 30},
+    201: {"nome": "Europa Essencial", "franquia_gb": 5, "validade_dias": 15},
+    202: {"nome": "Europa Plus", "franquia_gb": 15, "validade_dias": 30},
+    301: {"nome": "Global", "franquia_gb": 30, "validade_dias": 30},
 }
 
 NOMES = [

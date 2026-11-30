@@ -1,42 +1,52 @@
 [
-    {
-        "codigo": "BR",
-        "ddi": "55",
-        "pais": "Brasil",
-        "regiao": "América Latina",
-        "operadora": "Vivo",
-        "tecnologia": "5G"
-    },
-    {
-        "codigo": "IT",
-        "ddi": "39",
-        "pais": "Itália",
-        "regiao": "Europa",
-        "operadora": "Vivo",
-        "tecnologia": "4G"
-    },
-    {
-        "codigo": "US",
-        "ddi": "88",
-        "pais": "Estados Unidos",
-        "regiao": "América do Norte",
-        "operadora": "Claro",
-        "tecnologia": "5G"
-    },
-    {
-        "codigo": "AG",
-        "ddi": "22",
-        "pais": "Argentina",
-        "regiao": "América Latina",
-        "operadora": "TIM",
-        "tecnologia": "4G"
-    },
-    {
-        "codigo": "EG",
-        "ddi": "79",
-        "pais": "Egito",
-        "regiao": "África",
-        "operadora": "Starlink",
-        "tecnologia": "LTE"
-    }
+  {
+    "codigo": "BR",
+    "ddi": "55",
+    "pais": "Brasil",
+    "regiao": "América Latina",
+    "operadora": "Vivo",
+    "tecnologia": "5G"
+  },
+  {
+    "codigo": "IT",
+    "ddi": "39",
+    "pais": "Itália",
+    "regiao": "Europa",
+    "operadora": "Vivo",
+    "tecnologia": "4G"
+  },
+  {
+    "codigo": "US",
+    "ddi": "88",
+    "pais": "Estados Unidos",
+    "regiao": "América do Norte",
+    "operadora": "Claro",
+    "tecnologia": "5G"
+  },
+  {
+    "codigo": "AG",
+    "ddi": "22",
+    "pais": "Argentina",
+    "regiao": "América Latina",
+    "operadora": "TIM",
+    "tecnologia": "4G"
+  },
+  {
+    "codigo": "EG",
+    "ddi": "79",
+    "pais": "Egito",
+    "regiao": "África",
+    "operadora": "Starlink",
+    "tecnologia": "LTE"
+  },
+  {
+    "codigo": "CH",
+    "ddi": "96",
+    "pais": "China",
+    "regiao": "Ásia-Pacífico",
+    "operadora": "NET",
+    "tecnologia": "5G",
+    "latitude": 35.0,
+    "longitude": 105.0
+  }
 ]

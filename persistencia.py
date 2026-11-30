@@ -5,6 +5,7 @@ from pathlib import Path
 PASTA_ARQUIVOS = Path(__file__).resolve().parent / "arquivos"
 CAMINHO_JSON = PASTA_ARQUIVOS / "paises.json"
 CAMINHO_CLIENTES_JSON = PASTA_ARQUIVOS / "clientes.json"
+CAMINHO_REDE_JSON = PASTA_ARQUIVOS / "rede.json"
 
 def carregar_dados():
     """Lê o arquivo paises.json e retorna a lista de dicionários."""
@@ -48,6 +49,22 @@ def salvar_clientes(clientes):
     if isinstance(clientes, pd.DataFrame):
         clientes = clientes.to_dict(orient="records")
     _salvar_json(CAMINHO_CLIENTES_JSON, clientes)
+
+
+def carregar_rede():
+    """Carrega a definição persistida da rede internacional."""
+    if not CAMINHO_REDE_JSON.exists():
+        return {"vertices": [], "arestas": []}
+    try:
+        with CAMINHO_REDE_JSON.open("r", encoding="utf-8") as arquivo:
+            dados = json.load(arquivo)
+        return {"vertices": dados.get("vertices", []), "arestas": dados.get("arestas", [])}
+    except (json.JSONDecodeError, OSError, AttributeError):
+        return {"vertices": [], "arestas": []}
+
+
+def salvar_rede(rede):
+    _salvar_json(CAMINHO_REDE_JSON, rede)
 
 
 def _salvar_json(caminho, dados):

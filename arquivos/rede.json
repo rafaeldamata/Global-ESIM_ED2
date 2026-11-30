@@ -1,0 +1,101 @@
+{
+  "vertices": [
+    {
+      "codigo": "BR",
+      "latitude": -14.235,
+      "longitude": -51.9253,
+      "ddi": "55",
+      "pais": "Brasil",
+      "regiao": "América Latina",
+      "operadora": "Vivo",
+      "tecnologia": "5G"
+    },
+    {
+      "codigo": "AG",
+      "latitude": -38.4161,
+      "longitude": -63.6167,
+      "ddi": "22",
+      "pais": "Argentina",
+      "regiao": "América Latina",
+      "operadora": "TIM",
+      "tecnologia": "4G"
+    },
+    {
+      "codigo": "US",
+      "latitude": 39.8283,
+      "longitude": -98.5795,
+      "ddi": "88",
+      "pais": "Estados Unidos",
+      "regiao": "América do Norte",
+      "operadora": "Claro",
+      "tecnologia": "5G"
+    },
+    {
+      "codigo": "EG",
+      "latitude": 26.8206,
+      "longitude": 30.8025,
+      "ddi": "79",
+      "pais": "Egito",
+      "regiao": "África",
+      "operadora": "Starlink",
+      "tecnologia": "LTE"
+    },
+    {
+      "codigo": "IT",
+      "latitude": 41.8719,
+      "longitude": 12.5674,
+      "ddi": "39",
+      "pais": "Itália",
+      "regiao": "Europa",
+      "operadora": "Vivo",
+      "tecnologia": "4G"
+    },
+    {
+      "codigo": "CH",
+      "ddi": "96",
+      "pais": "China",
+      "regiao": "Ásia-Pacífico",
+      "operadora": "NET",
+      "tecnologia": "5G",
+      "latitude": 35.0,
+      "longitude": 105.0
+    }
+  ],
+  "arestas": [
+    {
+      "origem": "AG",
+      "destino": "BR",
+      "latencia_ms": 32.0
+    },
+    {
+      "origem": "AG",
+      "destino": "EG",
+      "latencia_ms": 188.0
+    },
+    {
+      "origem": "AG",
+      "destino": "US",
+      "latencia_ms": 126.0
+    },
+    {
+      "origem": "BR",
+      "destino": "US",
+      "latencia_ms": 118.0
+    },
+    {
+      "origem": "CH",
+      "destino": "EG",
+      "latencia_ms": 100.8
+    },
+    {
+      "origem": "EG",
+      "destino": "IT",
+      "latencia_ms": 91.0
+    },
+    {
+      "origem": "IT",
+      "destino": "US",
+      "latencia_ms": 154.0
+    }
+  ]
+}

@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Consulta Integrada | GlobalSIM</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>#mapa-rota { height: 380px; }</style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
     <main class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
@@ -15,6 +18,7 @@
                 <p class="mt-2 text-slate-300">Busque o cliente pelo CPF na Árvore B para recuperar a posição no DataFrame e validar a cobertura do país.</p>
             </div>
             <a href="/" class="rounded-xl border border-white/20 px-4 py-2 font-semibold hover:bg-white/10 transition">&larr; Início</a>
+            <a href="/rede" class="rounded-xl border border-cyan-400/40 px-4 py-2 font-semibold text-cyan-200 hover:bg-white/10">Mapa da rede</a>
         </header>
 
         {% with mensagens = get_flashed_messages(with_categories=true) %}
@@ -66,7 +70,7 @@
                         </div>
                         <div class="rounded-xl bg-white/5 p-3">
                             <dt class="text-slate-400 text-xs font-bold uppercase">Pacote Contratado</dt>
-                            <dd class="font-bold text-white">{{ resultado.cliente.pacote }}</dd>
+                            <dd class="font-bold text-white">{{ resultado.pacote.nome if resultado.pacote else resultado.cliente.pacote }}{% if resultado.pacote %} · {{ resultado.pacote.franquia_gb }} GB · {{ resultado.pacote.validade_dias }} dias{% endif %}</dd>
                         </div>
                         <div class="rounded-xl bg-white/5 p-3">
                             <dt class="text-slate-400 text-xs font-bold uppercase">Destino (Tabela Hash)</dt>
@@ -81,14 +85,50 @@
                             <dd class="font-bold {{ 'text-red-400' if resultado.cliente.status == 'bloqueado_suspeita' else 'text-emerald-400' }}">{{ resultado.cliente.status }}</dd>
                         </div>
                     </dl>
+                    {% if resultado.rota %}
+                    <div class="mt-5 rounded-xl bg-white/5 p-4">
+                        <h3 class="font-bold text-cyan-200">Rota de menor latência</h3>
+                        <p class="mt-2">{{ resultado.rota.caminho|join(' → ') }}</p>
+                        <p class="mt-1 text-sm text-slate-300">Latência simulada total: {{ resultado.rota.latencia_ms|round(1) }} ms · {{ resultado.rota.caminho|length - 1 }} conexão(ões)</p>
+                        {% if resultado.motivo_antifraude %}<p class="mt-2 text-sm font-semibold text-rose-300">{{ resultado.motivo_antifraude }}</p>{% endif %}
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </section>
         {% endif %}
 
+        {% if dados_grafo %}
+        <section class="mt-6 rounded-3xl border border-white/10 bg-white p-4 text-slate-900 sm:p-6">
+            <h2 class="mb-3 text-xl font-black">Rede internacional</h2>
+            <div id="mapa-rota" class="rounded-xl"></div>
+            <p class="mt-2 text-xs text-slate-500">Pesos das conexões representam latências simuladas em milissegundos. O mapa requer acesso à internet para carregar os tiles do OpenStreetMap.</p>
+        </section>
+        <script>
+            const rede = {{ dados_grafo|tojson }};
+            const rotaAtiva = {{ (resultado.rota.caminho if resultado and resultado.rota else [])|tojson }};
+            const mapa = L.map('mapa-rota').setView([10, -20], 2);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap'}).addTo(mapa);
+            const vertices = Object.fromEntries(rede.vertices.map(v => [v.codigo, v]));
+            const arestasRota = new Set(rotaAtiva.slice(1).map((codigo, i) => [rotaAtiva[i], codigo].sort().join('-')));
+            rede.arestas.forEach(a => {
+                const u = vertices[a.origem], v = vertices[a.destino];
+                if (!u || !v || u.latitude == null || v.latitude == null) return;
+                const selecionada = arestasRota.has([a.origem, a.destino].sort().join('-'));
+                L.polyline([[u.latitude, u.longitude], [v.latitude, v.longitude]], {color: selecionada ? '#e11d48' : '#64748b', weight: selecionada ? 5 : 2, opacity: .85}).bindTooltip(`${a.origem} ↔ ${a.destino}: ${a.latencia_ms} ms`).addTo(mapa);
+            });
+            rede.vertices.forEach(v => {
+                if (v.latitude == null || v.longitude == null) return;
+                const selecionado = rotaAtiva.includes(v.codigo);
+                L.circleMarker([v.latitude, v.longitude], {radius: selecionado ? 9 : 7, color: selecionado ? '#be123c' : '#0369a1', fillColor: selecionado ? '#fb7185' : '#38bdf8', fillOpacity: .9}).bindPopup(`<strong>${v.pais || v.codigo} (${v.codigo})</strong>`).addTo(mapa);
+            });
+        </script>
+        {% endif %}
+
         <footer class="mt-8 flex flex-wrap gap-3">
             <a class="rounded-xl bg-white/10 px-4 py-2 font-semibold hover:bg-white/20 transition" href="/clientes">Gerenciar clientes</a>
             <a class="rounded-xl bg-white/10 px-4 py-2 font-semibold hover:bg-white/20 transition" href="/listagem_paises">Ver países da Tabela Hash</a>
+            <a class="rounded-xl bg-white/10 px-4 py-2 font-semibold hover:bg-white/20 transition" href="/rede">Visualizar a rede</a>
         </footer>
     </main>
 </body>

@@ -46,7 +46,7 @@ O GlobalSIM é uma aplicação Web em Python/Flask para administrar países aten
 
 ---
 
-## 🧠 Estruturas de Dados Implementadas (Etapa 1)
+## 🧠 Estruturas de Dados Implementadas
 
 Nesta primeira etapa, o foco foi a implementação do gerenciamento de Países Atendidos utilizando uma **Tabela Hash** construída do zero, garantindo a separação total entre a lógica da estrutura de dados e as rotas Web do Flask.
 
@@ -56,16 +56,14 @@ Nesta primeira etapa, o foco foi a implementação do gerenciamento de Países A
 
 ---
 
-## ⭐ Diferencial da Equipe
+## 🌐 Etapa 3 — Grafo e integração final
 
-**Proposta Escolhida:** Identificação de países estratégicos da rede por métricas de conectividade.
+A rede é um grafo não direcionado, persistido em `arquivos/rede.json`. Os vértices identificam países por código e guardam coordenadas para o mapa; as arestas guardam latência simulada positiva em milissegundos. A classe `Grafo` em `estrutura/grafo.py` implementa BFS, DFS e Dijkstra sem delegar esses algoritmos a uma biblioteca externa.
 
-### Descrição do Problema e Integração
+A página `/rede` apresenta os vértices e as arestas no mapa Leaflet. Nela é possível cadastrar conexões entre países existentes na Tabela Hash, informar a latência simulada, executar BFS/DFS e calcular uma rota de menor latência com Dijkstra escolhendo origem e destino. As novas conexões são persistidas pela aplicação em `rede.json`. Ao cadastrar um país novo, latitude e longitude são opcionais; informe ambas para que o marcador e as arestas dele apareçam no mapa. A consulta integrada usa `ultimo_pais` como origem, valida o destino na Tabela Hash, recupera o cliente pela Árvore B, apresenta o pacote e calcula a rota de menor latência. A rota aparece destacada no mapa da consulta.
 
-Na Etapa 3 do projeto, a rede da GlobalSIM será modelada como um Grafo Ponderado, onde os vértices são os países e as arestas são as conexões com simulação de latência. Em redes de telecomunicações reais, identificar quais nós (países) são essenciais para manter a resiliência da internet é um desafio crítico.
+## ⭐ Diferencial da equipe: heurística antifraude com topologia
 
-Para resolver este problema, implementaremos um algoritmo focado em **Métricas de Centralidade** (como a *Centralidade de Grau* ou *Centralidade de Intermediação/Betweenness*). O sistema terá um painel analítico que percorrerá o Grafo para classificar os países atendidos pela GlobalSIM. A funcionalidade informará ao usuário quais países atuam como os maiores "Hubs" da rede (países estratégicos por onde passa o maior volume de rotas mais curtas).
+Na consulta, uma troca de país em menos de duas horas que exija atravessar duas ou mais conexões da rede é sinalizada como suspeita e o eSIM é bloqueado para revisão. A regra usa a quantidade de arestas do caminho calculado no grafo; a latência simulada continua servindo apenas para escolher o menor caminho.
 
-### Decisões Algorítmicas
-
-A identificação não será visual ou manual, mas totalmente algorítmica. O diferencial iterará sobre os caminhos calculados pelo algoritmo de Dijkstra e tabulará a frequência com que cada vértice (país) é utilizado para conectar os demais pontos da infraestrutura, justificando de forma quantitativa a sua importância estratégica na rede.
+Essa é uma heurística didática baseada na topologia, não uma estimativa de tempo de viagem. Os limites são parâmetros do cenário simulado e devem ser explicados na apresentação. A proposta de diferencial deve estar alinhada com a aprovação da professora.
