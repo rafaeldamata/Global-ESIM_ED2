@@ -59,9 +59,74 @@
       "tecnologia": "5G",
       "latitude": 35.0,
       "longitude": 105.0
+    },
+    {
+      "codigo": "FR",
+      "ddi": "33",
+      "pais": "França",
+      "regiao": "Europa",
+      "operadora": "Orange",
+      "tecnologia": "4G/5G",
+      "latitude": 46.2276,
+      "longitude": 2.2137
+    },
+    {
+      "codigo": "PT",
+      "ddi": "351",
+      "pais": "Portugal",
+      "regiao": "Europa",
+      "operadora": "MEO",
+      "tecnologia": "4G/5G",
+      "latitude": 39.3999,
+      "longitude": -8.2245
+    },
+    {
+      "codigo": "JP",
+      "ddi": "81",
+      "pais": "Japão",
+      "regiao": "Ásia-Pacífico",
+      "operadora": "NTT DOCOMO",
+      "tecnologia": "5G",
+      "latitude": 36.2048,
+      "longitude": 138.2529
+    },
+    {
+      "codigo": "CA",
+      "ddi": "1",
+      "pais": "Canadá",
+      "regiao": "América do Norte",
+      "operadora": "Rogers",
+      "tecnologia": "5G",
+      "latitude": 56.1304,
+      "longitude": -106.3468
+    },
+    {
+      "codigo": "AF",
+      "ddi": "97",
+      "pais": "Africa do Sul",
+      "regiao": "África",
+      "operadora": "NTT ",
+      "tecnologia": "4G/5G",
+      "latitude": -28.8166236,
+      "longitude": 24.991639
+    },
+    {
+      "codigo": "ES",
+      "ddi": "54",
+      "pais": "Espanha",
+      "regiao": "Europa",
+      "operadora": "VODAFONE ES",
+      "tecnologia": "5G",
+      "latitude": 39.3260685,
+      "longitude": -4.8379791
     }
   ],
   "arestas": [
+    {
+      "origem": "AF",
+      "destino": "BR",
+      "latencia_ms": 85.0
+    },
     {
       "origem": "AG",
       "destino": "BR",
@@ -79,8 +144,18 @@
     },
     {
       "origem": "BR",
+      "destino": "IT",
+      "latencia_ms": 23.0
+    },
+    {
+      "origem": "BR",
       "destino": "US",
       "latencia_ms": 118.0
+    },
+    {
+      "origem": "CA",
+      "destino": "US",
+      "latencia_ms": 22.0
     },
     {
       "origem": "CH",
@@ -88,9 +163,24 @@
       "latencia_ms": 100.8
     },
     {
+      "origem": "CH",
+      "destino": "JP",
+      "latencia_ms": 74.0
+    },
+    {
       "origem": "EG",
       "destino": "IT",
       "latencia_ms": 91.0
+    },
+    {
+      "origem": "FR",
+      "destino": "IT",
+      "latencia_ms": 14.0
+    },
+    {
+      "origem": "IT",
+      "destino": "PT",
+      "latencia_ms": 28.0
     },
     {
       "origem": "IT",

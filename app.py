@@ -1,6 +1,14 @@
+import json
+import os
+import threading
+import time
 from datetime import datetime, timedelta, timezone
+from math import isfinite
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from estrutura.arvore_b import ArvoreB
 from estrutura.grafo import Grafo
 from estrutura.gerador_clientes import PACOTES, gerar_clientes
@@ -17,6 +25,15 @@ from persistencia import (
 
 app = Flask(__name__)
 app.secret_key = "globalsim-ed2-chave-secreta"
+GEOCODER_URL = os.environ.get(
+    "GLOBALSIM_GEOCODER_URL",
+    "https://nominatim.openstreetmap.org/search",
+).strip()
+_geocoding_cache = {}
+_geocoding_lock = threading.Lock()
+_geocoding_last_request = 0.0
+ANTIFRAUDE_JANELA = timedelta(hours=2)
+ANTIFRAUDE_MINIMO_SALTOS = 2
 tamanho = 53
 tabela_paises = TabelaHash(tamanho)
 
@@ -41,9 +58,141 @@ for linha in df_clientes.itertuples():
     except (KeyError, TypeError, ValueError):
         continue
 
+
+def _historico_antifraude(cliente):
+    historico = cliente.get("incidentes_antifraude")
+    if not isinstance(historico, list):
+        return []
+    return [evento.copy() for evento in historico if isinstance(evento, dict)]
+
+
+def _definir_historico_antifraude(posicao, historico):
+    coluna = "incidentes_antifraude"
+    if coluna not in df_clientes.columns:
+        df_clientes[coluna] = [[] for _ in range(len(df_clientes))]
+    else:
+        df_clientes[coluna] = df_clientes[coluna].apply(
+            lambda valor: valor if isinstance(valor, list) else []
+        )
+    df_clientes.at[posicao, coluna] = historico
+
+
+def _avaliar_antifraude(ultimo_acesso, agora, quantidade_saltos):
+    try:
+        instante = datetime.fromisoformat(str(ultimo_acesso))
+        if instante.tzinfo is None:
+            instante = instante.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return "O horário do último acesso está ausente ou inválido.", None
+
+    intervalo = agora - instante
+    if intervalo < timedelta(0):
+        return "O horário do último acesso está no futuro; revisão necessária.", intervalo.total_seconds()
+    if intervalo < ANTIFRAUDE_JANELA and quantidade_saltos >= ANTIFRAUDE_MINIMO_SALTOS:
+        horas = ANTIFRAUDE_JANELA.total_seconds() / 3600
+        return (
+            f"Transição de {quantidade_saltos} conexões em menos de {horas:g} horas.",
+            intervalo.total_seconds(),
+        )
+    return None, intervalo.total_seconds()
+
+
+def _buscar_coordenadas_pais(nome):
+    global _geocoding_last_request
+    chave = nome.casefold()
+    ausente = object()
+
+    with _geocoding_lock:
+        resultado_cache = _geocoding_cache.get(chave, ausente)
+        if resultado_cache is not ausente:
+            return resultado_cache
+
+        espera = 1.0 - (time.monotonic() - _geocoding_last_request)
+        if espera > 0:
+            time.sleep(espera)
+        _geocoding_last_request = time.monotonic()
+
+        parametros = urlencode({
+            "q": nome,
+            "format": "jsonv2",
+            "limit": 1,
+            "featuretype": "country",
+            "accept-language": "pt-BR",
+        })
+        requisicao = Request(
+            f"{GEOCODER_URL}?{parametros}",
+            headers={
+                "User-Agent": "GlobalSIM-ED2/1.0 (https://github.com/VeectorVt/Global-ESIM_ED2)",
+                "Accept": "application/json",
+            },
+        )
+        with urlopen(requisicao, timeout=6) as resposta:
+            resultados = json.loads(resposta.read().decode("utf-8"))
+
+        if not isinstance(resultados, list):
+            raise ValueError("Resposta inesperada do serviço de geocodificação.")
+        if not resultados:
+            _geocoding_cache[chave] = None
+            return None
+
+        primeiro = resultados[0]
+        latitude = float(primeiro["lat"])
+        longitude = float(primeiro["lon"])
+        if (
+            not isfinite(latitude)
+            or not isfinite(longitude)
+            or not -90 <= latitude <= 90
+            or not -180 <= longitude <= 180
+        ):
+            raise ValueError("O serviço retornou coordenadas inválidas.")
+
+        coordenadas = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "localizacao": primeiro.get("display_name", nome),
+        }
+        _geocoding_cache[chave] = coordenadas
+        return coordenadas
+
+
 @app.route("/")
 def inicio():
-    return render_template("index.html", total_clientes=arvore_clientes.quantidade)
+    dados_grafo = grafo_rede.serializar()
+    return render_template(
+        "index.html",
+        total_clientes=arvore_clientes.quantidade,
+        total_paises=len(tabela_paises.listar_paises()),
+        total_conexoes=len(dados_grafo["arestas"]),
+        dados_grafo=dados_grafo,
+    )
+
+
+@app.route("/geocodificar-pais", methods=["GET"])
+def geocodificar_pais():
+    nome = request.args.get("nome", "").strip()
+    if not nome or len(nome) > 100:
+        return jsonify({"erro": "Informe o nome do país (até 100 caracteres)."}), 400
+
+    try:
+        coordenadas = _buscar_coordenadas_pais(nome)
+    except (
+        HTTPError,
+        URLError,
+        TimeoutError,
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+        ValueError,
+        TypeError,
+        KeyError,
+    ) as erro:
+        app.logger.warning("Falha ao consultar o serviço de geocodificação: %s", erro)
+        return jsonify({
+            "erro": "Não foi possível localizar o país agora. Tente novamente ou informe as coordenadas manualmente."
+        }), 502
+
+    if coordenadas is None:
+        return jsonify({"erro": "País não localizado. Confira o nome ou informe as coordenadas manualmente."}), 404
+    return jsonify(coordenadas)
 
 
 @app.route("/clientes")
@@ -58,16 +207,18 @@ def listar_clientes():
         if posicao is not None and 0 <= posicao < len(df_clientes):
             posicao_encontrada = posicao
             cliente_encontrado = df_clientes.iloc[posicao].to_dict()
+            cliente_encontrado["incidentes_antifraude"] = _historico_antifraude(cliente_encontrado)
         else:
             flash(f"CPF {busca_cpf} não encontrado na Árvore B.", "erro")
 
     # Lista os registros ordenados pelas chaves da Árvore B acessando o DataFrame físico
     pares = arvore_clientes.listar_em_ordem()
-    lista_clientes = [
-        df_clientes.iloc[pos].to_dict()
-        for _, pos in pares
-        if 0 <= pos < len(df_clientes)
-    ]
+    lista_clientes = []
+    for _, pos in pares:
+        if 0 <= pos < len(df_clientes):
+            cliente = df_clientes.iloc[pos].to_dict()
+            cliente["incidentes_antifraude"] = _historico_antifraude(cliente)
+            lista_clientes.append(cliente)
 
     return render_template(
         "clientes.html",
@@ -196,7 +347,21 @@ def consulta_integrada():
         elif pais is None:
             flash(f"Destino '{destino}' sem cadastro de cobertura na Tabela Hash.", "erro")
         elif cliente.get("status") == "bloqueado_suspeita":
-            resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "bloqueado": True}
+            historico = _historico_antifraude(cliente)
+            incidente = next(
+                (evento for evento in reversed(historico) if evento.get("status") == "pendente"),
+                None,
+            )
+            cliente["incidentes_antifraude"] = historico
+            resultado = {
+                "cliente": cliente,
+                "posicao_fisica": posicao,
+                "pais": pais,
+                "bloqueado": True,
+                "motivo_antifraude": (
+                    incidente.get("motivo") if incidente else "Bloqueio pendente de revisão manual."
+                ),
+            }
             flash("eSIM bloqueado por suspeita. Revise o cadastro antes de liberar.", "erro")
         else:
             origem = str(cliente.get("ultimo_pais", "")).strip().upper()
@@ -205,27 +370,45 @@ def consulta_integrada():
                 flash(f"Não existe rota de rede entre {origem or 'origem desconhecida'} e {destino}.", "erro")
                 return render_template("consulta.html", resultado=None, dados_grafo=grafo_rede.serializar())
 
-            try:
-                ultimo_acesso = datetime.fromisoformat(str(cliente["ultimo_acesso"]))
-                if ultimo_acesso.tzinfo is None:
-                    ultimo_acesso = ultimo_acesso.replace(tzinfo=timezone.utc)
-            except (KeyError, TypeError, ValueError):
-                ultimo_acesso = datetime.now(timezone.utc) - timedelta(days=1)
-
-            intervalo = datetime.now(timezone.utc) - ultimo_acesso
             quantidade_saltos = len(rota["caminho"]) - 1
-            # Heurística didática: em menos de 2h, uma transição que exige
-            # atravessar ao menos duas conexões da rede é marcada para revisão.
-            salto_suspeito = timedelta(0) <= intervalo < timedelta(hours=2) and quantidade_saltos >= 2
+            agora = datetime.now(timezone.utc)
+            motivo_antifraude, intervalo_segundos = _avaliar_antifraude(
+                cliente.get("ultimo_acesso"),
+                agora,
+                quantidade_saltos,
+            )
 
-            if salto_suspeito:
+            if motivo_antifraude:
+                historico = _historico_antifraude(cliente)
+                historico.append({
+                    "registrado_em": agora.isoformat(),
+                    "status": "pendente",
+                    "origem": origem,
+                    "destino": destino,
+                    "motivo": motivo_antifraude,
+                    "caminho": rota["caminho"],
+                    "latencia_ms": rota["latencia_ms"],
+                    "intervalo_segundos": intervalo_segundos,
+                })
                 df_clientes.at[posicao, "status"] = "bloqueado_suspeita"
+                _definir_historico_antifraude(posicao, historico)
                 salvar_clientes(df_clientes)
                 cliente["status"] = "bloqueado_suspeita"
-                resultado = {"cliente": cliente, "posicao_fisica": posicao, "pais": pais, "pacote": PACOTES.get(int(cliente.get("pacote", 0))), "bloqueado": True, "rota": rota, "origem": origem, "destino": destino, "motivo_antifraude": f"Transição de {quantidade_saltos} conexões em menos de 2 horas."}
-                flash("ALERTA ANTIFRAUDE: a topologia indica uma transição de múltiplas conexões em menos de 2 horas. eSIM bloqueado para revisão.", "erro")
+                cliente["incidentes_antifraude"] = historico
+                resultado = {
+                    "cliente": cliente,
+                    "posicao_fisica": posicao,
+                    "pais": pais,
+                    "pacote": PACOTES.get(int(cliente.get("pacote", 0))),
+                    "bloqueado": True,
+                    "rota": rota,
+                    "origem": origem,
+                    "destino": destino,
+                    "motivo_antifraude": motivo_antifraude,
+                }
+                flash("ALERTA ANTIFRAUDE: acesso bloqueado e registrado para revisão manual.", "erro")
             else:
-                agora_iso = datetime.now(timezone.utc).isoformat()
+                agora_iso = agora.isoformat()
                 df_clientes.at[posicao, "ultimo_pais"] = destino
                 df_clientes.at[posicao, "ultimo_acesso"] = agora_iso
                 salvar_clientes(df_clientes)
@@ -235,6 +418,53 @@ def consulta_integrada():
                 flash(f"Consulta aprovada! Cliente localizado na posição física #{posicao} via Árvore B.", "sucesso")
 
     return render_template("consulta.html", resultado=resultado, dados_grafo=grafo_rede.serializar())
+
+
+@app.route("/clientes/revisar-antifraude", methods=["POST"])
+def revisar_antifraude():
+    cpf = "".join(filter(str.isdigit, request.form.get("cpf", "").strip()))
+    responsavel = request.form.get("responsavel", "").strip()
+    observacao = request.form.get("observacao", "").strip()
+    if not responsavel or len(responsavel) > 80 or not observacao or len(observacao) > 500:
+        flash("Informe responsável (até 80 caracteres) e observação (até 500 caracteres) para a revisão.", "erro")
+        return redirect(url_for("listar_clientes"))
+
+    posicao = arvore_clientes.buscar(cpf)
+    if posicao is None or not 0 <= posicao < len(df_clientes):
+        flash("Cliente não encontrado na Árvore B.", "erro")
+        return redirect(url_for("listar_clientes"))
+
+    cliente = df_clientes.iloc[posicao].to_dict()
+    if cliente.get("status") != "bloqueado_suspeita":
+        flash("Este cliente não possui bloqueio antifraude pendente.", "erro")
+        return redirect(url_for("listar_clientes"))
+
+    historico = _historico_antifraude(cliente)
+    incidente = next(
+        (evento for evento in reversed(historico) if evento.get("status") == "pendente"),
+        None,
+    )
+    agora_iso = datetime.now(timezone.utc).isoformat()
+    if incidente is None:
+        incidente = {
+            "registrado_em": agora_iso,
+            "status": "pendente",
+            "motivo": "Bloqueio anterior sem registro detalhado de incidente.",
+        }
+        historico.append(incidente)
+
+    incidente["status"] = "liberado_apos_revisao"
+    incidente["revisado_em"] = agora_iso
+    incidente["responsavel_revisao"] = responsavel
+    incidente["observacao_revisao"] = observacao
+    if incidente.get("destino"):
+        df_clientes.at[posicao, "ultimo_pais"] = incidente["destino"]
+        df_clientes.at[posicao, "ultimo_acesso"] = incidente["registrado_em"]
+    df_clientes.at[posicao, "status"] = "ativo"
+    _definir_historico_antifraude(posicao, historico)
+    salvar_clientes(df_clientes)
+    flash(f"Revisão registrada por {responsavel}; o cliente foi liberado.", "sucesso")
+    return redirect(url_for("listar_clientes"))
 
 
 @app.route("/rede")

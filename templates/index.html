@@ -3,113 +3,508 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GlobalSIM - Painel Administrativo</title>
+    <meta name="theme-color" content="#07111f">
+    <title>GlobalSIM | Rede Global</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { color-scheme: dark; }
+        body { background: #07111f; }
+        .grid-glow {
+            background-image: linear-gradient(rgba(148, 163, 184, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 163, 184, .035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, black, transparent 90%);
+        }
+        .globe-stage { height: min(74vw, 490px); min-height: 340px; }
+        #globe-canvas { width: 100%; height: 100%; cursor: grab; touch-action: none; }
+        #globe-canvas:active { cursor: grabbing; }
+        .glass { background: linear-gradient(145deg, rgba(15, 31, 51, .92), rgba(8, 20, 35, .9)); }
+        .soft-border { border: 1px solid rgba(148, 163, 184, .14); }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans antialiased min-h-screen flex flex-col items-center py-10">
-    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-100">
-        <!-- Header com Gradiente -->
-        <div class="bg-gradient-to-r from-blue-800 to-blue-600 text-white p-8 text-center shadow-inner">
-            <h1 class="text-3xl font-extrabold tracking-tight">🌍 GlobalSIM</h1>
-            <p class="mt-2 text-blue-100 font-medium">Clientes, eSIMs, pacotes e cobertura internacional</p>
+<body class="min-h-screen overflow-x-hidden font-sans text-slate-100 antialiased">
+    <div class="grid-glow pointer-events-none fixed inset-0"></div>
+    <div class="pointer-events-none fixed -left-48 top-32 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
+    <div class="pointer-events-none fixed -right-48 top-0 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl"></div>
+
+    <header class="relative z-10 border-b border-white/10 bg-slate-950/60 backdrop-blur-xl">
+        <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8" aria-label="Navegação principal">
+            <a href="/" class="flex items-center gap-3" aria-label="GlobalSIM - início">
+                <span class="grid h-10 w-10 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300 ring-1 ring-cyan-300/20">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 12h17M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3Z" stroke="currentColor" stroke-width="1.4"/></svg>
+                </span>
+                <span><span class="block text-lg font-black tracking-tight">Global<span class="text-cyan-300">SIM</span></span><span class="block text-[10px] font-bold uppercase tracking-[.22em] text-slate-500">conectividade global</span></span>
+            </a>
+            <div class="hidden items-center gap-7 text-sm font-medium text-slate-400 md:flex">
+                <a class="transition hover:text-white" href="#visao-geral">Visão geral</a>
+                <a class="transition hover:text-white" href="/rede">Rede internacional</a>
+                <a class="transition hover:text-white" href="/listagem_paises">Cobertura</a>
+            </div>
+            <a href="/consulta-integrada" class="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:bg-cyan-200">
+                Abrir consulta <span aria-hidden="true">→</span>
+            </a>
+        </nav>
+    </header>
+
+    <main id="visao-geral" class="relative z-10 mx-auto max-w-7xl px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% if mensagens %}
+        <div class="mb-6 space-y-2">
+            {% for categoria, mensagem in mensagens %}
+            <p role="alert" class="rounded-xl border px-4 py-3 font-semibold {{ 'border-red-300/20 bg-red-950/70 text-red-200' if categoria == 'erro' else 'border-emerald-300/20 bg-emerald-950/70 text-emerald-200' }}">{{ mensagem }}</p>
+            {% endfor %}
         </div>
-        
-        <div class="p-8">
-            {% with mensagens = get_flashed_messages(with_categories=true) %}
-            {% if mensagens %}<div class="mb-6 space-y-2">{% for categoria, mensagem in mensagens %}<p role="alert" class="rounded-xl border px-4 py-3 font-semibold {{ 'border-red-300 bg-red-50 text-red-800' if categoria == 'erro' else 'border-emerald-300 bg-emerald-50 text-emerald-800' }}">{{ mensagem }}</p>{% endfor %}</div>{% endif %}
-            {% endwith %}
-            <div class="mb-10 grid gap-3 text-center sm:grid-cols-4">
-                <a href="/clientes" class="inline-flex justify-center items-center bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 font-bold py-3 px-5 rounded-xl transition duration-300 shadow-sm">👥 Clientes ({{ total_clientes }})</a>
-                <a href="/consulta-integrada" class="inline-flex justify-center items-center bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 font-bold py-3 px-5 rounded-xl transition duration-300 shadow-sm">🔎 Consulta integrada + antifraude</a>
-                <a href="/rede" class="inline-flex justify-center items-center bg-cyan-50 text-cyan-800 hover:bg-cyan-100 border border-cyan-200 font-bold py-3 px-5 rounded-xl transition duration-300 shadow-sm">🗺️ Grafo e rotas</a>
-                <a href="/listagem_paises" class="inline-flex justify-center items-center w-full md:w-auto bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-bold py-3 px-8 rounded-xl transition duration-300 shadow-sm hover:shadow">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
-                    Ver Listagem Completa de Países
+        {% endif %}
+        {% endwith %}
+
+        <section class="grid items-center gap-8 lg:grid-cols-[.9fr_1.1fr] lg:gap-10">
+            <div class="py-4 lg:py-10">
+                <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[.07] px-3 py-1.5 text-xs font-bold uppercase tracking-[.15em] text-cyan-200">
+                    <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span></span>
+                    Plataforma de conectividade eSIM
+                </div>
+                <h1 class="max-w-2xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+                    Sua conexão.<br><span class="bg-gradient-to-r from-cyan-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">Sem fronteiras.</span>
+                </h1>
+                <p class="mt-6 max-w-xl text-base leading-7 text-slate-400 sm:text-lg">
+                    Gerencie clientes, acompanhe a cobertura internacional e explore as rotas da rede GlobalSIM em um só lugar.
+                </p>
+                <div class="mt-8 flex flex-wrap gap-3">
+                    <a href="/consulta-integrada" class="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 font-extrabold text-slate-950 shadow-xl shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:bg-cyan-200">
+                        Fazer consulta integrada <span aria-hidden="true">↗</span>
+                    </a>
+                    <a href="/rede" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[.04] px-5 py-3 font-bold text-white transition hover:bg-white/[.09]">
+                        Explorar a rede
+                    </a>
+                </div>
+                <div class="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium text-slate-500">
+                    <span class="inline-flex items-center gap-2"><svg class="h-4 w-4 text-cyan-300" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.7 3 4.5v4.2c0 4.4 3 7.6 7 9.6 4-2 7-5.2 7-9.6V4.5l-7-2.8Zm3.3 6.1-3.8 4.4a.8.8 0 0 1-1.2.1L6.6 10.7a.8.8 0 1 1 1.1-1.2l1.1 1 3.3-3.8a.8.8 0 0 1 1.2 1.1Z"/></svg>Consulta com verificação antifraude</span>
+                    <span class="inline-flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-cyan-300"></span>Rotas com latência simulada</span>
+                </div>
+            </div>
+
+            <section class="glass soft-border relative overflow-hidden rounded-[2rem] shadow-2xl shadow-black/30" aria-label="Globo interativo da rede GlobalSIM">
+                <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_55%_45%,rgba(14,165,233,.12),transparent_58%)]"></div>
+                <div class="absolute left-5 top-5 z-10">
+                    <p class="text-xs font-bold uppercase tracking-[.18em] text-cyan-200">Rede global</p>
+                    <p class="mt-1 text-sm text-slate-400">Conexões eSIM simuladas</p>
+                </div>
+                <div class="absolute right-5 top-5 z-10 flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[.06] px-3 py-1.5 text-xs font-semibold text-emerald-200">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> {{ total_paises }} destinos
+                </div>
+                <div class="globe-stage relative">
+                    <canvas id="globe-canvas" aria-label="Globo interativo com países atendidos e conexões da rede"></canvas>
+                    <div id="globe-tooltip" class="pointer-events-none absolute z-20 hidden rounded-lg border border-cyan-300/20 bg-slate-950/95 px-3 py-2 text-xs shadow-xl">
+                        <strong id="tooltip-country" class="block text-white"></strong>
+                        <span id="tooltip-region" class="text-slate-400"></span>
+                    </div>
+                </div>
+                <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/[.08] px-5 py-4 sm:px-6">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-9 w-9 place-items-center rounded-xl bg-cyan-300/10 text-cyan-200">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 7H20v4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
+                        <div><p id="selected-country" class="text-sm font-bold text-white">Arraste para explorar</p><p id="selected-region" class="text-xs text-slate-500">Clique em um ponto para ver o destino</p></div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[11px] text-slate-500">Arraste · role para zoom</span>
+                        <button id="reset-globe" type="button" class="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-cyan-300/30 hover:text-cyan-200" aria-label="Redefinir posição do globo">Redefinir</button>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <section class="mt-8 grid gap-3 sm:grid-cols-3" aria-label="Resumo da plataforma">
+            <article class="glass soft-border flex items-center gap-4 rounded-2xl p-5">
+                <span class="grid h-11 w-11 place-items-center rounded-xl bg-blue-400/10 text-blue-300">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20m17 0v-1.5a4 4 0 0 0-3-3.87M9 10.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-7.8a4 4 0 0 1 0 7.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </span>
+                <div><p class="text-2xl font-black text-white">{{ total_clientes }}</p><p class="text-xs font-medium text-slate-500">clientes indexados</p></div>
+                <a href="/clientes" class="ml-auto text-sm font-bold text-cyan-300 hover:text-cyan-100" aria-label="Ver clientes">→</a>
+            </article>
+            <article class="glass soft-border flex items-center gap-4 rounded-2xl p-5">
+                <span class="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 12h16.4M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5C9.7 18.1 8.6 15.3 8.6 12s1.1-6.1 3.4-8.5Z" stroke="currentColor" stroke-width="1.3"/></svg>
+                </span>
+                <div><p class="text-2xl font-black text-white">{{ total_paises }}</p><p class="text-xs font-medium text-slate-500">países com cobertura</p></div>
+                <a href="/listagem_paises" class="ml-auto text-sm font-bold text-cyan-300 hover:text-cyan-100" aria-label="Ver cobertura">→</a>
+            </article>
+            <article class="glass soft-border flex items-center gap-4 rounded-2xl p-5">
+                <span class="grid h-11 w-11 place-items-center rounded-xl bg-violet-400/10 text-violet-300">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="6" r="2" stroke="currentColor" stroke-width="1.7"/><circle cx="19" cy="7" r="2" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="18" r="2" stroke="currentColor" stroke-width="1.7"/><path d="m7 6.3 10 1.4M6.2 7.8l4.6 8.4m6.8-7.5-4.6 7.5" stroke="currentColor" stroke-width="1.5"/></svg>
+                </span>
+                <div><p class="text-2xl font-black text-white">{{ total_conexoes }}</p><p class="text-xs font-medium text-slate-500">conexões na rede</p></div>
+                <a href="/rede" class="ml-auto text-sm font-bold text-cyan-300 hover:text-cyan-100" aria-label="Ver conexões">→</a>
+            </article>
+        </section>
+
+        <section class="mt-12">
+            <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div><p class="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Acesso rápido</p><h2 class="mt-1 text-2xl font-black tracking-tight">O que você precisa fazer?</h2></div>
+                <p class="text-sm text-slate-500">Ferramentas da plataforma GlobalSIM</p>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <a href="/clientes" class="group glass soft-border rounded-2xl p-5 transition hover:-translate-y-1 hover:border-blue-300/30 hover:bg-slate-900">
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-blue-400/10 text-blue-300">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20m17 0v-1.5a4 4 0 0 0-3-3.87M9 10.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-7.8a4 4 0 0 1 0 7.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                    </span>
+                    <h3 class="mt-4 font-extrabold text-white">Clientes e eSIMs</h3><p class="mt-1 text-sm leading-6 text-slate-500">Busque por CPF, cadastre e gerencie pacotes.</p>
+                    <span class="mt-4 inline-flex text-sm font-bold text-blue-300 group-hover:text-blue-200">Gerenciar clientes <span class="ml-2">→</span></span>
+                </a>
+                <a href="/consulta-integrada" class="group glass soft-border rounded-2xl p-5 transition hover:-translate-y-1 hover:border-emerald-300/30 hover:bg-slate-900">
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5M8 11l1.8 1.8L14 8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                    <h3 class="mt-4 font-extrabold text-white">Consulta integrada</h3><p class="mt-1 text-sm leading-6 text-slate-500">Confira cobertura, rota e alerta antifraude.</p>
+                    <span class="mt-4 inline-flex text-sm font-bold text-emerald-300 group-hover:text-emerald-200">Consultar eSIM <span class="ml-2">→</span></span>
+                </a>
+                <a href="/rede" class="group glass soft-border rounded-2xl p-5 transition hover:-translate-y-1 hover:border-cyan-300/30 hover:bg-slate-900">
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="6" r="2" stroke="currentColor" stroke-width="1.7"/><circle cx="19" cy="7" r="2" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="18" r="2" stroke="currentColor" stroke-width="1.7"/><path d="m7 6.3 10 1.4M6.2 7.8l4.6 8.4m6.8-7.5-4.6 7.5" stroke="currentColor" stroke-width="1.5"/></svg>
+                    </span>
+                    <h3 class="mt-4 font-extrabold text-white">Rede e rotas</h3><p class="mt-1 text-sm leading-6 text-slate-500">Explore conexões, BFS, DFS e menor latência.</p>
+                    <span class="mt-4 inline-flex text-sm font-bold text-cyan-300 group-hover:text-cyan-200">Explorar rede <span class="ml-2">→</span></span>
+                </a>
+                <a href="/listagem_paises" class="group glass soft-border rounded-2xl p-5 transition hover:-translate-y-1 hover:border-violet-300/30 hover:bg-slate-900">
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-violet-400/10 text-violet-300">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16M4 12h16M4 18.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="7" cy="5.5" r="1.5" fill="#07111f" stroke="currentColor" stroke-width="1.4"/><circle cx="16" cy="12" r="1.5" fill="#07111f" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="18.5" r="1.5" fill="#07111f" stroke="currentColor" stroke-width="1.4"/></svg>
+                    </span>
+                    <h3 class="mt-4 font-extrabold text-white">Países e cobertura</h3><p class="mt-1 text-sm leading-6 text-slate-500">Consulte disponibilidade e mantenha destinos.</p>
+                    <span class="mt-4 inline-flex text-sm font-bold text-violet-300 group-hover:text-violet-200">Ver cobertura <span class="ml-2">→</span></span>
                 </a>
             </div>
+        </section>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
-                <!-- Seção de Cadastro -->
-                <div class="md:border-r border-gray-200 md:pr-10">
-                    <h2 class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
-                        <span class="bg-green-100 text-green-600 p-2 rounded-lg mr-3">➕</span> Cadastrar Novo País
-                    </h2>
-                    <form action="/inserir_pais" method="POST" class="space-y-5">
-                        <div class="flex space-x-4">
-                            <div class="w-1/2">
-                                <label class="text-sm text-gray-700 font-semibold mb-1 block">Abreviação</label>
-
-                                <input type="text" name="codigo" placeholder="Ex: IT" required maxlength="2" minlength="2" pattern="[A-Za-z]{2}" title="Abreviação deve ter exatamente 2 letras" class="w-full border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-shadow bg-gray-50 hover:bg-white uppercase">
+        <section class="mt-12">
+            <div class="mb-5"><p class="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Administração</p><h2 class="mt-1 text-2xl font-black tracking-tight">Gerenciar destinos</h2><p class="mt-1 text-sm text-slate-500">Cadastre cobertura ou procure um país já atendido.</p></div>
+            <div class="grid gap-5 lg:grid-cols-2">
+                <form action="/inserir_pais" method="POST" class="glass soft-border rounded-2xl p-5 sm:p-6">
+                    <h3 class="mb-5 flex items-center gap-2 font-extrabold"><span class="text-xl text-emerald-300">＋</span> Adicionar país</h3>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="text-xs font-bold text-slate-400">Código do país
+                            <input type="text" name="codigo" placeholder="Ex.: JP" required maxlength="2" minlength="2" pattern="[A-Za-z]{2}" title="Abreviação deve ter exatamente 2 letras" class="mt-1.5 w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none transition focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10">
+                        </label>
+                        <label class="text-xs font-bold text-slate-400">DDI
+                            <input type="number" name="ddi" placeholder="81" required min="1" class="mt-1.5 w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none transition focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10">
+                        </label>
+                        <div class="sm:col-span-2">
+                            <label for="pais-nome" class="text-xs font-bold text-slate-400">Nome do país</label>
+                            <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                                <input id="pais-nome" type="text" name="pais" placeholder="Ex.: Japão" required maxlength="100" class="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none transition focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10">
+                                <button id="buscar-coordenadas" type="button" class="rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-4 py-2.5 text-xs font-bold text-cyan-200 transition hover:bg-cyan-300/20 disabled:cursor-wait disabled:opacity-60">Localizar no globo</button>
                             </div>
-                            <div class="w-1/2">
-                                <label class="text-sm text-gray-700 font-semibold mb-1 block">DDI</label>
-                   
-                                <div class="relative">
-                                    <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-500 font-bold">+</span>
-                                    <input type="number" name="ddi" placeholder="39" required min="1" class="w-full border border-gray-300 pl-9 pr-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-shadow bg-gray-50 hover:bg-white">
-                                </div>
+                            <p id="geocodificacao-status" class="mt-2 min-h-4 text-xs text-slate-500" role="status" aria-live="polite">A localização é buscada somente quando você clicar no botão.</p>
+                            <p class="mt-1 text-[11px] text-slate-600">Busca fornecida por <a class="text-cyan-300 underline decoration-cyan-300/30 underline-offset-2 hover:text-cyan-100" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap / Nominatim</a>.</p>
+                        </div>
+                        <label class="text-xs font-bold text-slate-400">Região
+                            <select name="regiao" required class="mt-1.5 w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50">
+                                <option value="" disabled selected>Selecione</option><option>América do Norte</option><option>América Latina</option><option>Europa</option><option>Ásia-Pacífico</option><option>África</option><option>Oriente Médio</option>
+                            </select>
+                        </label>
+                        <label class="text-xs font-bold text-slate-400">Tecnologia
+                            <select name="tecnologia" required class="mt-1.5 w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50">
+                                <option value="" disabled selected>Selecione</option><option>4G</option><option>5G</option><option>4G/5G</option><option>LTE</option>
+                            </select>
+                        </label>
+                        <label class="text-xs font-bold text-slate-400 sm:col-span-2">Operadora local
+                            <input type="text" name="operadora" placeholder="Ex.: NTT Docomo" class="mt-1.5 w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none transition focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10">
+                        </label>
+                        <div class="sm:col-span-2">
+                            <p class="mb-2 text-xs font-bold text-slate-400">Coordenadas para o globo <span class="font-normal text-slate-600">(opcionais; preencha as duas)</span></p>
+                            <div class="grid grid-cols-2 gap-3">
+                                <input id="pais-latitude" type="number" name="latitude" min="-90" max="90" step="any" aria-label="Latitude" placeholder="Latitude" class="w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50">
+                                <input id="pais-longitude" type="number" name="longitude" min="-180" max="180" step="any" aria-label="Longitude" placeholder="Longitude" class="w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/50">
                             </div>
                         </div>
-                        <div>
-                            <label class="text-sm text-gray-700 font-semibold mb-1 block">Nome do País</label>
-                            <input type="text" name="pais" placeholder="Ex: Itália" required class="w-full border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-shadow bg-gray-50 hover:bg-white">
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-700 font-semibold mb-1 block">Região</label>
-                            <select name="regiao" required class="w-full border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none bg-gray-50 hover:bg-white transition-shadow cursor-pointer">
-                                <option value="" disabled selected>Selecione a região...</option>
-                                <option value="América do Norte">América do Norte</option>
-                                <option value="América Latina">América Latina</option>
-                                <option value="Europa">Europa</option>
-                                <option value="Ásia-Pacífico">Ásia-Pacífico</option>
-                                <option value="África">África</option>
-                                <option value="Oriente Médio">Oriente Médio</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-700 font-semibold mb-1 block">Operadora Local</label>
-                            <input type="text" name="operadora" placeholder="Ex: Vodafone IT" class="w-full border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-shadow bg-gray-50 hover:bg-white">
-                        </div>
-                        <div>
-                            <label class="text-sm text-gray-700 font-semibold mb-1 block">Tecnologia Suportada</label>
-                            <select name="tecnologia" required class="w-full border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none bg-gray-50 hover:bg-white transition-shadow cursor-pointer">
-                                <option value="" disabled selected>Selecione a tecnologia...</option>
-                                <option value="4G">4G</option>
-                                <option value="5G">5G</option>
-                                <option value="4G/5G">4G / 5G</option>
-                                <option value="LTE">LTE</option>
-                            </select>
-                        </div>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div><label class="text-sm text-gray-700 font-semibold mb-1 block">Latitude (opcional)</label><input type="number" name="latitude" min="-90" max="90" step="any" placeholder="Ex.: 35.68" class="w-full border border-gray-300 px-4 py-3 rounded-xl"></div>
-                            <div><label class="text-sm text-gray-700 font-semibold mb-1 block">Longitude (opcional)</label><input type="number" name="longitude" min="-180" max="180" step="any" placeholder="Ex.: 139.69" class="w-full border border-gray-300 px-4 py-3 rounded-xl"></div>
-                        </div>
-                        <p class="-mt-3 text-xs text-gray-500">Informe ambas coordenadas para exibir o país e suas conexões no mapa Leaflet.</p>
-                        <button type="submit" class="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-3 px-4 rounded-xl transition duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5">
-                            Salvar Novo País
-                        </button>
-                    </form>
-                </div>
+                    </div>
+                    <button type="submit" class="mt-5 w-full rounded-xl bg-emerald-400 px-4 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-emerald-300">Salvar destino</button>
+                </form>
 
-                <!-- Seção de Busca -->
-                <div>
-                    <h2 class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
-                        <span class="bg-blue-100 text-blue-600 p-2 rounded-lg mr-3">🔍</span> Pesquisar Cobertura
-                    </h2>
-                    <form action="/buscar_pais" method="GET" class="bg-blue-50 p-6 rounded-2xl border border-blue-100 shadow-sm">
-                        <label class="text-sm text-gray-700 font-bold mb-2 block">Abreviação do País</label>
-                        <div class="flex space-x-3">
-                            
-                            <input type="text" name="codigo" placeholder="Ex: IT" required maxlength="2" minlength="2" pattern="[A-Za-z]{2}" class="flex-1 border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-shadow uppercase">
-                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition duration-300 shadow-md">
-                                Buscar
-                            </button>
-                        </div>
-                        <p class="text-xs text-blue-600 mt-4 text-center">Verifique a disponibilidade de rede da GlobalSIM no destino do cliente.</p>
+                <div class="glass soft-border rounded-2xl p-5 sm:p-6">
+                    <h3 class="mb-2 flex items-center gap-2 font-extrabold"><span class="text-xl text-cyan-300">⌕</span> Buscar cobertura</h3>
+                    <p class="mb-5 text-sm leading-6 text-slate-500">Confira se a GlobalSIM possui cobertura e veja os detalhes da operadora no destino.</p>
+                    <form action="/buscar_pais" method="GET" class="flex flex-col gap-3 sm:flex-row">
+                        <label for="buscar-codigo" class="sr-only">Código do país</label>
+                        <input id="buscar-codigo" type="text" name="codigo" placeholder="Código do país (ex.: IT)" required maxlength="2" minlength="2" pattern="[A-Za-z]{2}" class="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm uppercase text-white outline-none placeholder:normal-case placeholder:text-slate-600 focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-300/10">
+                        <button type="submit" class="rounded-xl bg-cyan-300 px-5 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-cyan-200">Pesquisar país</button>
                     </form>
+                    <div class="mt-8 rounded-xl border border-white/[.07] bg-slate-950/40 p-4">
+                        <p class="text-xs font-bold uppercase tracking-[.15em] text-slate-500">Como os dados se conectam</p>
+                        <div class="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <span class="rounded-lg bg-blue-400/10 px-2.5 py-2 text-blue-200">Árvore B · clientes</span><span class="text-slate-600">→</span>
+                            <span class="rounded-lg bg-violet-400/10 px-2.5 py-2 text-violet-200">Tabela Hash · países</span><span class="text-slate-600">→</span>
+                            <span class="rounded-lg bg-cyan-400/10 px-2.5 py-2 text-cyan-200">Grafo · rotas</span>
+                        </div>
+                    </div>
+                    <a href="/listagem_paises" class="mt-4 inline-flex items-center text-sm font-bold text-cyan-300 hover:text-cyan-100">Abrir gerenciamento completo de países <span class="ml-2">→</span></a>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
+
+        <footer class="mt-14 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+            <p>GlobalSIM · Estruturas de Dados II</p><p>Rede internacional simulada para fins acadêmicos.</p>
+        </footer>
+    </main>
+
+    <script>
+    (() => {
+        const network = {{ dados_grafo|tojson }};
+        const canvas = document.getElementById('globe-canvas');
+        const shell = canvas.parentElement;
+        const ctx = canvas.getContext('2d');
+        const points = (network.vertices || []).filter(v => v.latitude != null && v.longitude != null && Number.isFinite(Number(v.latitude)) && Number.isFinite(Number(v.longitude)));
+        const pointByCode = Object.fromEntries(points.map(v => [v.codigo, v]));
+        const tooltip = document.getElementById('globe-tooltip');
+        const countryLabel = document.getElementById('selected-country');
+        const regionLabel = document.getElementById('selected-region');
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let width = 0, height = 0, pixelRatio = 1;
+        let rotation = -0.55, zoom = 1, dragging = false, previousPointer = null, pointerStart = null, hovered = null;
+        let selected = points.find(v => v.codigo === 'BR') || points[0] || null;
+        let lastFrame = 0;
+
+        function vector(point) {
+            const lat = Number(point.latitude) * Math.PI / 180;
+            const lon = Number(point.longitude) * Math.PI / 180;
+            return [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+        }
+
+        function project(point) {
+            const [x, y, z] = vector(point);
+            const cosRotation = Math.cos(rotation), sinRotation = Math.sin(rotation);
+            const rotatedX = x * cosRotation - z * sinRotation;
+            const rotatedZ = x * sinRotation + z * cosRotation;
+            const tilt = 0.13, rotatedY = y * Math.cos(tilt) - rotatedZ * Math.sin(tilt);
+            const visibleZ = y * Math.sin(tilt) + rotatedZ * Math.cos(tilt);
+            const radius = Math.min(width, height) * 0.405 * zoom;
+            return { x: width / 2 + rotatedX * radius, y: height / 2 - rotatedY * radius, z: visibleZ, radius };
+        }
+
+        function drawGridLine(getPoint, start, end, step) {
+            ctx.beginPath();
+            let drawing = false;
+            for (let angle = start; angle <= end; angle += step) {
+                const projected = project(getPoint(angle));
+                if (projected.z > 0) {
+                    if (!drawing) { ctx.moveTo(projected.x, projected.y); drawing = true; }
+                    else ctx.lineTo(projected.x, projected.y);
+                } else drawing = false;
+            }
+            ctx.stroke();
+        }
+
+        function drawConnection(edge) {
+            const from = pointByCode[edge.origem], to = pointByCode[edge.destino];
+            if (!from || !to) return;
+            const a = vector(from), b = vector(to);
+            const dot = Math.max(-1, Math.min(1, a[0]*b[0] + a[1]*b[1] + a[2]*b[2]));
+            const omega = Math.acos(dot);
+            ctx.beginPath();
+            let drawing = false;
+            for (let i = 0; i <= 28; i++) {
+                const t = i / 28;
+                let p;
+                if (omega < 0.001) p = a;
+                else {
+                    const divisor = Math.sin(omega);
+                    const left = Math.sin((1 - t) * omega) / divisor;
+                    const right = Math.sin(t * omega) / divisor;
+                    p = [left*a[0] + right*b[0], left*a[1] + right*b[1], left*a[2] + right*b[2]];
+                }
+                const lat = Math.atan2(p[1], Math.hypot(p[0], p[2])) * 180 / Math.PI;
+                const lon = Math.atan2(p[0], p[2]) * 180 / Math.PI;
+                const projected = project({ latitude: lat, longitude: lon });
+                if (projected.z > 0) {
+                    if (!drawing) { ctx.moveTo(projected.x, projected.y); drawing = true; }
+                    else ctx.lineTo(projected.x, projected.y);
+                } else drawing = false;
+            }
+            ctx.strokeStyle = 'rgba(34, 211, 238, .48)';
+            ctx.lineWidth = 1.15;
+            ctx.stroke();
+        }
+
+        function draw(timestamp) {
+            if (!dragging && !reducedMotion && timestamp - lastFrame > 30) {
+                rotation += 0.0007 * Math.max(1, Math.min(2, (timestamp - (lastFrame || timestamp)) / 16));
+                lastFrame = timestamp;
+            }
+            ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+            const cx = width / 2, cy = height / 2, radius = Math.min(width, height) * 0.405 * zoom;
+            const glow = ctx.createRadialGradient(cx, cy, radius * .2, cx, cy, radius * 1.35);
+            glow.addColorStop(0, 'rgba(8, 145, 178, .11)');
+            glow.addColorStop(.68, 'rgba(14, 116, 144, .05)');
+            glow.addColorStop(1, 'rgba(8, 20, 35, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, width, height);
+            const globe = ctx.createRadialGradient(cx - radius*.34, cy - radius*.38, radius*.08, cx, cy, radius);
+            globe.addColorStop(0, 'rgba(14, 116, 144, .24)');
+            globe.addColorStop(.72, 'rgba(10, 52, 75, .32)');
+            globe.addColorStop(1, 'rgba(5, 15, 29, .92)');
+            ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = globe; ctx.fill();
+            ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2); ctx.clip();
+            ctx.strokeStyle = 'rgba(103, 232, 249, .18)'; ctx.lineWidth = .75;
+            for (let lat = -60; lat <= 60; lat += 30) {
+                drawGridLine(lon => ({ latitude: lat, longitude: lon }), -180, 180, 3);
+            }
+            for (let lon = -180; lon < 180; lon += 30) {
+                drawGridLine(lat => ({ latitude: lat, longitude: lon }), -90, 90, 3);
+            }
+            (network.arestas || []).forEach(drawConnection);
+            ctx.restore();
+            ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2);
+            ctx.strokeStyle = 'rgba(103, 232, 249, .33)'; ctx.lineWidth = 1; ctx.stroke();
+
+            for (const point of points) {
+                const p = project(point);
+                if (p.z <= 0) continue;
+                const active = point === hovered || point === selected;
+                const size = active ? 5.2 : 3.4;
+                if (active) {
+                    ctx.beginPath(); ctx.arc(p.x, p.y, size * 2.7, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(34, 211, 238, .15)'; ctx.fill();
+                }
+                ctx.beginPath(); ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+                ctx.fillStyle = active ? '#a5f3fc' : '#22d3ee'; ctx.fill();
+                ctx.strokeStyle = 'rgba(236, 254, 255, .85)'; ctx.lineWidth = 1; ctx.stroke();
+                if (active && width > 400) {
+                    ctx.font = '700 10px system-ui, sans-serif';
+                    ctx.fillStyle = '#e0faff';
+                    ctx.fillText(point.codigo, p.x + 8, p.y - 7);
+                }
+            }
+            requestAnimationFrame(draw);
+        }
+
+        function resize() {
+            const rect = canvas.getBoundingClientRect();
+            width = rect.width; height = rect.height;
+            pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(width * pixelRatio);
+            canvas.height = Math.round(height * pixelRatio);
+        }
+
+        function pickPoint(x, y) {
+            let closest = null, bestDistance = 18;
+            for (const point of points) {
+                const p = project(point);
+                if (p.z <= 0) continue;
+                const distance = Math.hypot(p.x - x, p.y - y);
+                if (distance < bestDistance) { closest = point; bestDistance = distance; }
+            }
+            return closest;
+        }
+
+        function selectPoint(point) {
+            if (!point) return;
+            selected = point;
+            countryLabel.textContent = `${point.pais || point.codigo} · ${point.codigo}`;
+            regionLabel.textContent = point.regiao || 'Destino cadastrado na rede';
+        }
+
+        canvas.addEventListener('pointerdown', event => {
+            dragging = true; previousPointer = { x: event.clientX, y: event.clientY }; pointerStart = previousPointer;
+            canvas.setPointerCapture(event.pointerId);
+        });
+        canvas.addEventListener('pointermove', event => {
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left, y = event.clientY - rect.top;
+            if (dragging && previousPointer) {
+                rotation += (event.clientX - previousPointer.x) * .008;
+                previousPointer = { x: event.clientX, y: event.clientY };
+                hovered = null; tooltip.classList.add('hidden');
+            } else {
+                hovered = pickPoint(x, y);
+                if (hovered) {
+                    document.getElementById('tooltip-country').textContent = `${hovered.pais || hovered.codigo} · ${hovered.codigo}`;
+                    document.getElementById('tooltip-region').textContent = hovered.regiao || 'Destino da rede';
+                    tooltip.style.left = `${Math.min(x + 14, width - 150)}px`;
+                    tooltip.style.top = `${Math.max(14, y - 18)}px`;
+                    tooltip.classList.remove('hidden');
+                } else tooltip.classList.add('hidden');
+            }
+        });
+        canvas.addEventListener('pointerup', event => {
+            if (dragging && pointerStart) {
+                const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+                if (moved < 4) {
+                    const rect = canvas.getBoundingClientRect();
+                    selectPoint(pickPoint(event.clientX - rect.left, event.clientY - rect.top));
+                }
+            }
+            dragging = false; previousPointer = null; pointerStart = null;
+        });
+        canvas.addEventListener('pointercancel', () => { dragging = false; previousPointer = null; pointerStart = null; });
+        canvas.addEventListener('pointerleave', () => { if (!dragging) { hovered = null; tooltip.classList.add('hidden'); } });
+        canvas.addEventListener('wheel', event => {
+            event.preventDefault();
+            zoom = Math.max(.82, Math.min(1.35, zoom + (event.deltaY < 0 ? .06 : -.06)));
+        }, { passive: false });
+        document.getElementById('reset-globe').addEventListener('click', () => {
+            rotation = -.55; zoom = 1; selectPoint(points.find(v => v.codigo === 'BR') || points[0]);
+        });
+        if (selected) selectPoint(selected);
+        new ResizeObserver(resize).observe(shell);
+        resize();
+        requestAnimationFrame(draw);
+    })();
+    </script>
+    <script>
+    (() => {
+        const countryName = document.getElementById('pais-nome');
+        const latitude = document.getElementById('pais-latitude');
+        const longitude = document.getElementById('pais-longitude');
+        const button = document.getElementById('buscar-coordenadas');
+        const status = document.getElementById('geocodificacao-status');
+        let lastLocatedName = '';
+
+        countryName.addEventListener('input', () => {
+            if (lastLocatedName && countryName.value.trim() !== lastLocatedName) {
+                latitude.value = '';
+                longitude.value = '';
+                lastLocatedName = '';
+                status.textContent = 'O nome mudou. Busque novamente para atualizar as coordenadas.';
+                status.className = 'mt-2 min-h-4 text-xs text-amber-300';
+            }
+        });
+
+        button.addEventListener('click', async () => {
+            const name = countryName.value.trim();
+            if (!name) {
+                status.textContent = 'Informe o nome do país antes de buscar.';
+                status.className = 'mt-2 min-h-4 text-xs text-amber-300';
+                countryName.focus();
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = 'Buscando...';
+            status.textContent = 'Consultando a localização do país...';
+            status.className = 'mt-2 min-h-4 text-xs text-cyan-200';
+            try {
+                const response = await fetch(`/geocodificar-pais?nome=${encodeURIComponent(name)}`, {
+                    headers: { Accept: 'application/json' }
+                });
+                const resultado = await response.json();
+                if (!response.ok) throw new Error(resultado.erro || 'Não foi possível localizar o país.');
+
+                latitude.value = resultado.latitude;
+                longitude.value = resultado.longitude;
+                lastLocatedName = name;
+                status.textContent = `Localização encontrada: ${resultado.latitude.toFixed(4)}, ${resultado.longitude.toFixed(4)}. Salve o destino para adicioná-lo ao globo.`;
+                status.className = 'mt-2 min-h-4 text-xs text-emerald-300';
+            } catch (erro) {
+                status.textContent = erro.message || 'Falha ao buscar. Você ainda pode preencher as coordenadas manualmente.';
+                status.className = 'mt-2 min-h-4 text-xs text-amber-300';
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Localizar no globo';
+            }
+        });
+    })();
+    </script>
 </body>
 </html>

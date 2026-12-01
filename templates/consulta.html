@@ -85,12 +85,20 @@
                             <dd class="font-bold {{ 'text-red-400' if resultado.cliente.status == 'bloqueado_suspeita' else 'text-emerald-400' }}">{{ resultado.cliente.status }}</dd>
                         </div>
                     </dl>
+                    {% if resultado.motivo_antifraude %}
+                    <div class="mt-4 rounded-xl border border-rose-400/40 bg-rose-950/60 p-4">
+                        <p class="font-bold text-rose-200">Motivo do alerta</p>
+                        <p class="mt-1 text-sm text-rose-100">{{ resultado.motivo_antifraude }}</p>
+                        {% if resultado.bloqueado %}
+                        <a href="/clientes" class="mt-3 inline-block text-sm font-bold text-cyan-200 underline">Abrir gerenciamento para revisar o bloqueio</a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
                     {% if resultado.rota %}
                     <div class="mt-5 rounded-xl bg-white/5 p-4">
                         <h3 class="font-bold text-cyan-200">Rota de menor latência</h3>
                         <p class="mt-2">{{ resultado.rota.caminho|join(' → ') }}</p>
                         <p class="mt-1 text-sm text-slate-300">Latência simulada total: {{ resultado.rota.latencia_ms|round(1) }} ms · {{ resultado.rota.caminho|length - 1 }} conexão(ões)</p>
-                        {% if resultado.motivo_antifraude %}<p class="mt-2 text-sm font-semibold text-rose-300">{{ resultado.motivo_antifraude }}</p>{% endif %}
                     </div>
                     {% endif %}
                 </div>
