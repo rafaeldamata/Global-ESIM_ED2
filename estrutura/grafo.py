@@ -6,6 +6,7 @@ from math import isfinite
 
 class Grafo:
     def __init__(self, vertices=None, arestas=None):
+        """Carrega os países e as conexões iniciais do grafo."""
         self.vertices = {}
         self.adjacencias = {}
         for vertice in vertices or []:
@@ -14,11 +15,13 @@ class Grafo:
             self.adicionar_aresta(aresta["origem"], aresta["destino"], aresta["latencia_ms"])
 
     def adicionar_vertice(self, vertice):
+        """Adiciona um país e prepara sua lista de conexões."""
         codigo = str(vertice["codigo"]).strip().upper()
         self.vertices[codigo] = {**vertice, "codigo": codigo}
         self.adjacencias.setdefault(codigo, {})
 
     def remover_vertice(self, codigo):
+        """Remove um país junto com as conexões ligadas a ele."""
         codigo = str(codigo).strip().upper()
         if codigo not in self.vertices:
             return False
@@ -29,6 +32,7 @@ class Grafo:
         return True
 
     def adicionar_aresta(self, origem, destino, latencia_ms):
+        """Cria uma conexão nos dois sentidos com a latência informada."""
         origem, destino = str(origem).strip().upper(), str(destino).strip().upper()
         peso = float(latencia_ms)
         if origem == destino or origem not in self.vertices or destino not in self.vertices:
@@ -41,14 +45,17 @@ class Grafo:
         self.adjacencias[destino][origem] = peso
 
     def bfs(self, origem):
+        """Retorna a ordem de visita da busca em largura."""
         ordem, _, _ = self.bfs_com_passos(origem)
         return ordem
 
     def bfs_com_arestas(self, origem):
+        """Retorna a ordem da BFS e as conexões usadas para chegar aos países."""
         ordem, arestas_percurso, _ = self.bfs_com_passos(origem)
         return ordem, arestas_percurso
 
     def bfs_com_passos(self, origem):
+        """Executa a BFS e registra o que acontece com a fila em cada etapa."""
         origem = str(origem).strip().upper()
         if origem not in self.vertices:
             return [], [], []
@@ -83,14 +90,17 @@ class Grafo:
         return ordem, arestas_percurso, passos
 
     def dfs(self, origem):
+        """Retorna a ordem de visita da busca em profundidade."""
         ordem, _, _ = self.dfs_com_passos(origem)
         return ordem
 
     def dfs_com_arestas(self, origem):
+        """Retorna a ordem da DFS e as conexões usadas para chegar aos países."""
         ordem, arestas_percurso, _ = self.dfs_com_passos(origem)
         return ordem, arestas_percurso
 
     def dfs_com_passos(self, origem):
+        """Executa a DFS e registra o que acontece com a pilha em cada etapa."""
         origem = str(origem).strip().upper()
         if origem not in self.vertices:
             return [], [], []
@@ -128,6 +138,7 @@ class Grafo:
         return ordem, arestas_percurso, passos
 
     def dijkstra(self, origem, destino):
+        """Calcula a rota de menor latência entre dois países."""
         origem, destino = str(origem).strip().upper(), str(destino).strip().upper()
         if origem not in self.vertices or destino not in self.vertices:
             return None
@@ -156,6 +167,7 @@ class Grafo:
         return {"caminho": caminho, "latencia_ms": distancias[destino]}
 
     def listar_arestas(self):
+        """Lista cada conexão uma vez, mesmo que o grafo seja não direcionado."""
         arestas = []
         for origem in sorted(self.adjacencias):
             for destino, peso in sorted(self.adjacencias[origem].items()):
@@ -164,9 +176,11 @@ class Grafo:
         return arestas
 
     def serializar(self):
+        """Prepara vértices e conexões para salvar ou enviar ao template."""
         return {"vertices": list(self.vertices.values()), "arestas": self.listar_arestas()}
 
     def sincronizar_paises(self, paises):
+        """Atualiza os vértices para acompanhar os países cadastrados."""
         codigos = {str(p["codigo"]).strip().upper() for p in paises}
         for codigo in set(self.vertices) - codigos:
             self.remover_vertice(codigo)
