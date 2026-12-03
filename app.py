@@ -473,8 +473,13 @@ def visualizar_rede():
     algoritmo = request.args.get("algoritmo", "").lower()
     origem_percurso = request.args.get("origem_percurso", "").strip().upper()
     percurso = None
+    arestas_percurso = []
+    passos_percurso = []
     if algoritmo in {"bfs", "dfs"} and origem_percurso:
-        percurso = grafo_rede.bfs(origem_percurso) if algoritmo == "bfs" else grafo_rede.dfs(origem_percurso)
+        if algoritmo == "bfs":
+            percurso, arestas_percurso, passos_percurso = grafo_rede.bfs_com_passos(origem_percurso)
+        else:
+            percurso, arestas_percurso, passos_percurso = grafo_rede.dfs_com_passos(origem_percurso)
 
     origem_rota = request.args.get("origem_rota", "").strip().upper()
     destino_rota = request.args.get("destino_rota", "").strip().upper()
@@ -482,6 +487,17 @@ def visualizar_rede():
     if origem_rota and destino_rota:
         resultado_rota = grafo_rede.dijkstra(origem_rota, destino_rota)
     caminho_mapa = resultado_rota["caminho"] if resultado_rota else (percurso or [])
+    arestas_mapa = (
+        [
+            {"origem": origem, "destino": destino}
+            for origem, destino in zip(
+                resultado_rota["caminho"],
+                resultado_rota["caminho"][1:],
+            )
+        ]
+        if resultado_rota
+        else arestas_percurso
+    )
     return render_template(
         "rede.html",
         dados_grafo=dados,
@@ -489,10 +505,13 @@ def visualizar_rede():
         algoritmo=algoritmo,
         origem_percurso=origem_percurso,
         percurso=percurso,
+        passos_percurso=passos_percurso,
+        arestas_percurso=arestas_percurso,
         origem_rota=origem_rota,
         destino_rota=destino_rota,
         resultado_rota=resultado_rota,
         caminho_mapa=caminho_mapa,
+        arestas_mapa=arestas_mapa,
     )
 
 

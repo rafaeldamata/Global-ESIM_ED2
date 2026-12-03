@@ -41,32 +41,91 @@ class Grafo:
         self.adjacencias[destino][origem] = peso
 
     def bfs(self, origem):
+        ordem, _, _ = self.bfs_com_passos(origem)
+        return ordem
+
+    def bfs_com_arestas(self, origem):
+        ordem, arestas_percurso, _ = self.bfs_com_passos(origem)
+        return ordem, arestas_percurso
+
+    def bfs_com_passos(self, origem):
         origem = str(origem).strip().upper()
         if origem not in self.vertices:
-            return []
-        fila, visitados, ordem = [origem], {origem}, []
+            return [], [], []
+        fila, visitados, descobertos, ordem, arestas_percurso = [origem], {origem}, [origem], [], []
+        passos = [{
+            "acao": f"Inicia a busca e enfileira {origem}.",
+            "estrutura": list(fila),
+            "visitados": list(descobertos),
+        }]
         while fila:
             atual = fila.pop(0)
             ordem.append(atual)
+            passos.append({
+                "acao": f"Desenfileira {atual} e visita o vértice.",
+                "estrutura": list(fila),
+                "visitados": list(ordem),
+            })
             for vizinho in sorted(self.adjacencias[atual]):
                 if vizinho not in visitados:
                     visitados.add(vizinho)
+                    descobertos.append(vizinho)
                     fila.append(vizinho)
-        return ordem
+                    arestas_percurso.append({"origem": atual, "destino": vizinho})
+                    acao = f"Descobre {vizinho} por {atual} e enfileira."
+                else:
+                    acao = f"Ignora {vizinho}: já foi descoberto."
+                passos.append({
+                    "acao": acao,
+                    "estrutura": list(fila),
+                    "visitados": list(descobertos),
+                })
+        return ordem, arestas_percurso, passos
 
     def dfs(self, origem):
+        ordem, _, _ = self.dfs_com_passos(origem)
+        return ordem
+
+    def dfs_com_arestas(self, origem):
+        ordem, arestas_percurso, _ = self.dfs_com_passos(origem)
+        return ordem, arestas_percurso
+
+    def dfs_com_passos(self, origem):
         origem = str(origem).strip().upper()
         if origem not in self.vertices:
-            return []
-        pilha, visitados, ordem = [origem], set(), []
+            return [], [], []
+        pilha, visitados, ordem, arestas_percurso = [(origem, None)], set(), [], []
+        passos = [{
+            "acao": f"Inicia a busca e empilha {origem}.",
+            "estrutura": [origem],
+            "visitados": [],
+        }]
         while pilha:
-            atual = pilha.pop()
+            atual, anterior = pilha.pop()
             if atual in visitados:
+                passos.append({
+                    "acao": f"Retira {atual} do topo, mas ignora: já foi visitado.",
+                    "estrutura": [codigo for codigo, _ in pilha],
+                    "visitados": list(ordem),
+                })
                 continue
             visitados.add(atual)
             ordem.append(atual)
-            pilha.extend(sorted(self.adjacencias[atual], reverse=True))
-        return ordem
+            if anterior is not None:
+                arestas_percurso.append({"origem": anterior, "destino": atual})
+            passos.append({
+                "acao": f"Retira {atual} do topo e visita o vértice.",
+                "estrutura": [codigo for codigo, _ in pilha],
+                "visitados": list(ordem),
+            })
+            for vizinho in sorted(self.adjacencias[atual], reverse=True):
+                pilha.append((vizinho, atual))
+                passos.append({
+                    "acao": f"Empilha {vizinho}, vizinho de {atual}.",
+                    "estrutura": [codigo for codigo, _ in pilha],
+                    "visitados": list(ordem),
+                })
+        return ordem, arestas_percurso, passos
 
     def dijkstra(self, origem, destino):
         origem, destino = str(origem).strip().upper(), str(destino).strip().upper()
