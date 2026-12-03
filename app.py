@@ -220,13 +220,35 @@ def listar_clientes():
             cliente["incidentes_antifraude"] = _historico_antifraude(cliente)
             lista_clientes.append(cliente)
 
+    clientes_por_pagina = 20
+    total_registros = len(lista_clientes)
+    total_paginas = max(1, (total_registros + clientes_por_pagina - 1) // clientes_por_pagina)
+    try:
+        pagina_solicitada = int(request.args.get("pagina", "1"))
+    except ValueError:
+        flash("Número de página inválido; exibindo a primeira página.", "erro")
+        pagina_solicitada = 1
+
+    pagina = min(max(pagina_solicitada, 1), total_paginas)
+    if pagina != pagina_solicitada:
+        flash(f"Página fora do intervalo; exibindo a página {pagina}.", "erro")
+
+    inicio = (pagina - 1) * clientes_por_pagina
+    clientes_da_pagina = lista_clientes[inicio:inicio + clientes_por_pagina]
+
     return render_template(
         "clientes.html",
-        clientes=lista_clientes,
+        clientes=clientes_da_pagina,
         cliente_buscado=cliente_encontrado,
         posicao_buscada=posicao_encontrada,
         pacotes=PACOTES,
         total=arvore_clientes.quantidade,
+        total_registros=total_registros,
+        pagina=pagina,
+        total_paginas=total_paginas,
+        inicio_exibicao=inicio + 1 if total_registros else 0,
+        fim_exibicao=min(inicio + clientes_por_pagina, total_registros),
+        cpf_busca=busca_cpf,
     )
 
 

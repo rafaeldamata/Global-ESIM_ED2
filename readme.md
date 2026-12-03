@@ -67,7 +67,7 @@ Na Etapa 1, o gerenciamento de Países Atendidos foi implementado com uma **Tabe
 
 ## 📦 Etapa 2 — Clientes e pacotes
 
-O CPF é o identificador único do cliente e a chave da Árvore B, que guarda a posição do registro no DataFrame. O catálogo de pacotes usado no cadastro e na consulta integrada segue os valores do enunciado:
+O CPF é o identificador único do cliente e a chave da Árvore B, que guarda a posição do registro no DataFrame. A listagem apresenta 20 clientes por página; o botão **Editar** abre o formulário logo abaixo da linha selecionada. O catálogo de pacotes usado no cadastro e na consulta integrada segue os valores do enunciado:
 
 | Código | Pacote | Franquia | Validade |
 | --- | --- | ---: | ---: |

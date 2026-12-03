@@ -134,6 +134,54 @@ class TestAntifraude(unittest.TestCase):
         self.assertGreater(self.clientes.at[0, "ultimo_acesso"], instante_antigo.isoformat())
         self.salvar.assert_called_once()
 
+    def test_editor_de_cliente_abre_abaixo_da_sua_linha(self):
+        resposta = self.cliente_web.get("/clientes")
+        pagina = resposta.get_data(as_text=True)
+        inicio_linha = pagina.index(f'id="linha-cliente-{self.cpf}"')
+        inicio_editor = pagina.index(f'id="editor-row-{self.cpf}"')
+        fim_tabela = pagina.index("</tbody>")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertGreater(inicio_editor, inicio_linha)
+        self.assertLess(inicio_editor, fim_tabela)
+        self.assertIn(f'aria-controls="editor-row-{self.cpf}"', pagina)
+        self.assertNotIn('id="editor-cliente"', pagina)
+        self.assertIn('class="abrir-edicao-cliente', pagina)
+        self.assertIn(f'<input type="hidden" name="cpf" value="{self.cpf}">', pagina)
+
+    def test_paginacao_mostra_vinte_clientes_e_avanca_para_os_demais(self):
+        registros = []
+        arvore = ArvoreB()
+        for indice in range(25):
+            cpf = f"{10000000000 + indice:011d}"
+            registro = self.clientes.iloc[0].to_dict()
+            registro.update({
+                "cpf": cpf,
+                "posicao": indice,
+                "nome": f"Cliente {indice:02d}",
+            })
+            registros.append(registro)
+            arvore.inserir(cpf, indice)
+
+        with (
+            patch.object(aplicacao, "df_clientes", pd.DataFrame(registros)),
+            patch.object(aplicacao, "arvore_clientes", arvore),
+        ):
+            primeira = self.cliente_web.get("/clientes")
+            segunda = self.cliente_web.get("/clientes?pagina=2")
+
+        html_primeira = primeira.get_data(as_text=True)
+        html_segunda = segunda.get_data(as_text=True)
+        self.assertEqual(primeira.status_code, 200)
+        self.assertEqual(segunda.status_code, 200)
+        self.assertIn("Mostrando 1–20 de 25 clientes", html_primeira)
+        self.assertIn("Mostrando 21–25 de 25 clientes", html_segunda)
+        self.assertEqual(html_primeira.count('id="linha-cliente-'), 20)
+        self.assertEqual(html_segunda.count('id="linha-cliente-'), 5)
+        self.assertIn("Cliente 00", html_primeira)
+        self.assertNotIn("Cliente 00", html_segunda)
+        self.assertIn("Cliente 20", html_segunda)
+
     def test_revisao_com_responsavel_e_justificativa_libera_e_preserva_historico(self):
         self.consultar()
         pagina = self.cliente_web.get("/clientes")

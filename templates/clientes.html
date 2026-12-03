@@ -105,6 +105,10 @@
                 </div>
                 <p class="text-sm text-slate-500">Chave da Árvore B: <strong>CPF</strong> &bull; Dados físicos: <strong>DataFrame</strong></p>
             </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-3 text-sm text-slate-600">
+                <p>Mostrando {{ inicio_exibicao }}–{{ fim_exibicao }} de {{ total_registros }} clientes</p>
+                <p>Página {{ pagina }} de {{ total_paginas }}</p>
+            </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full text-left text-sm">
                     <thead class="bg-slate-100 text-xs uppercase tracking-wider text-slate-600">
@@ -122,7 +126,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         {% for cliente in clientes %}
-                        <tr class="hover:bg-blue-50/50">
+                        <tr id="linha-cliente-{{ cliente.cpf }}" class="hover:bg-blue-50/50">
                             <td class="px-5 py-3 font-mono font-bold text-blue-900">{{ cliente.cpf }}</td>
                             <td class="px-5 py-3 font-mono text-slate-500">Linha #{{ cliente.posicao }}</td>
                             <td class="px-5 py-3 font-semibold">{{ cliente.nome }}</td>
@@ -139,46 +143,65 @@
                             </td>
                             <td class="px-5 py-3">{{ cliente.ultimo_pais }}</td>
                             <td class="px-5 py-3">
-                                <details>
-                                    <summary class="cursor-pointer font-bold text-blue-700">Editar</summary>
-                                    <form action="/clientes/alterar" method="post" class="mt-3 grid min-w-64 gap-2 rounded-xl bg-slate-50 p-3 shadow-md border border-slate-200">
-                                        <input type="hidden" name="cpf" value="{{ cliente.cpf }}">
-                                        <label class="text-xs font-bold text-slate-600">Nome:
-                                            <input required name="nome" value="{{ cliente.nome }}" class="w-full mt-1 rounded-lg border px-3 py-2 text-sm">
-                                        </label>
-                                        <label class="text-xs font-bold text-slate-600">E-mail:
-                                            <input required type="email" name="email" value="{{ cliente.email }}" class="w-full mt-1 rounded-lg border px-3 py-2 text-sm">
-                                        </label>
-                                        <label class="text-xs font-bold text-slate-600">eSIM:
-                                            <input required name="esim" value="{{ cliente.esim }}" class="w-full mt-1 rounded-lg border px-3 py-2 text-sm font-mono">
-                                        </label>
-                                        <label class="text-xs font-bold text-slate-600">Pacote:
-                                            <select name="pacote" class="w-full mt-1 rounded-lg border px-3 py-2 text-sm">
-                                                {% for codigo, pacote in pacotes.items() %}
-                                                <option value="{{ codigo }}" {{ 'selected' if codigo == cliente.pacote else '' }}>{{ codigo }} · {{ pacote.nome }}</option>
-                                                {% endfor %}
-                                            </select>
-                                        </label>
-                                        <button class="mt-2 rounded-lg bg-blue-700 px-3 py-2 font-bold text-white hover:bg-blue-800">Salvar alterações</button>
-                                    </form>
-                                    <form action="/clientes/remover" method="post" class="mt-2" onsubmit="return confirm('Remover o cliente do índice (CPF {{ cliente.cpf }})?')">
-                                        <input type="hidden" name="cpf" value="{{ cliente.cpf }}">
-                                        <button class="font-semibold text-red-700 hover:underline">Excluir cliente</button>
-                                    </form>
-                                    {% if cliente.status == 'bloqueado_suspeita' %}
-                                    <form action="/clientes/revisar-antifraude" method="post" class="mt-3 grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-                                        <input type="hidden" name="cpf" value="{{ cliente.cpf }}">
-                                        <p class="text-xs font-bold text-amber-900">Revisão antifraude</p>
-                                        <label class="text-xs font-bold text-slate-600">Responsável:
-                                            <input required maxlength="80" name="responsavel" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="Nome de quem revisou">
-                                        </label>
-                                        <label class="text-xs font-bold text-slate-600">Justificativa:
-                                            <textarea required maxlength="500" name="observacao" rows="2" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="Registre o motivo da liberação"></textarea>
-                                        </label>
-                                        <button class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white hover:bg-amber-800">Registrar revisão e liberar</button>
-                                    </form>
-                                    {% endif %}
-                                </details>
+                                <div class="grid min-w-28 gap-2">
+                                    <button
+                                        type="button"
+                                        class="abrir-edicao-cliente rounded-lg bg-blue-50 px-3 py-2 text-left font-bold text-blue-700 hover:bg-blue-100"
+                                        aria-expanded="false"
+                                        aria-controls="editor-row-{{ cliente.cpf }}"
+                                    >Editar</button>
+                                    <details>
+                                        <summary class="cursor-pointer text-sm font-semibold text-slate-600">Mais ações</summary>
+                                        <form action="/clientes/remover" method="post" class="mt-2" onsubmit="return confirm('Remover o cliente do índice (CPF {{ cliente.cpf }})?')">
+                                            <input type="hidden" name="cpf" value="{{ cliente.cpf }}">
+                                            <button class="font-semibold text-red-700 hover:underline">Excluir cliente</button>
+                                        </form>
+                                        {% if cliente.status == 'bloqueado_suspeita' %}
+                                        <form action="/clientes/revisar-antifraude" method="post" class="mt-3 grid min-w-56 gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                                            <input type="hidden" name="cpf" value="{{ cliente.cpf }}">
+                                            <p class="text-xs font-bold text-amber-900">Revisão antifraude</p>
+                                            <label class="text-xs font-bold text-slate-600">Responsável:
+                                                <input required maxlength="80" name="responsavel" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="Nome de quem revisou">
+                                            </label>
+                                            <label class="text-xs font-bold text-slate-600">Justificativa:
+                                                <textarea required maxlength="500" name="observacao" rows="2" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm" placeholder="Registre o motivo da liberação"></textarea>
+                                            </label>
+                                            <button class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-bold text-white hover:bg-amber-800">Registrar revisão e liberar</button>
+                                        </form>
+                                        {% endif %}
+                                    </details>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr id="editor-row-{{ cliente.cpf }}" class="editor-row bg-blue-50" hidden>
+                            <td colspan="9" class="px-5 py-4">
+                                <form action="/clientes/alterar" method="post" class="grid gap-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+                                    <input type="hidden" name="cpf" value="{{ cliente.cpf }}">
+                                    <div class="sm:col-span-2 lg:col-span-3">
+                                        <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Editando cliente</p>
+                                        <p class="mt-1 font-semibold text-slate-800">{{ cliente.nome }} · CPF {{ cliente.cpf }}</p>
+                                    </div>
+                                    <label class="text-sm font-semibold">Nome completo
+                                        <input required name="nome" value="{{ cliente.nome }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
+                                    </label>
+                                    <label class="text-sm font-semibold">E-mail
+                                        <input required type="email" name="email" value="{{ cliente.email }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
+                                    </label>
+                                    <label class="text-sm font-semibold">Identificador eSIM
+                                        <input required name="esim" value="{{ cliente.esim }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
+                                    </label>
+                                    <label class="text-sm font-semibold">Pacote
+                                        <select name="pacote" required class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
+                                            {% for codigo, pacote in pacotes.items() %}
+                                            <option value="{{ codigo }}" {{ 'selected' if codigo == cliente.pacote else '' }}>{{ codigo }} · {{ pacote.nome }} ({{ pacote.franquia_gb }} GB)</option>
+                                            {% endfor %}
+                                        </select>
+                                    </label>
+                                    <div class="flex items-end gap-2">
+                                        <button type="submit" class="rounded-xl bg-blue-700 px-5 py-3 font-bold text-white hover:bg-blue-800">Salvar alterações</button>
+                                        <button type="button" class="fechar-edicao-cliente rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-100">Cancelar</button>
+                                    </div>
+                                </form>
                             </td>
                         </tr>
                         {% else %}
@@ -189,7 +212,55 @@
                     </tbody>
                 </table>
             </div>
+            <nav class="flex flex-wrap items-center justify-between gap-3 px-6 py-4" aria-label="Paginação de clientes">
+                <span class="text-sm text-slate-500">Página {{ pagina }} de {{ total_paginas }}</span>
+                <div class="flex gap-2">
+                    {% if pagina > 1 %}
+                    <a class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100" href="{{ url_for('listar_clientes', pagina=pagina - 1, cpf=cpf_busca) if cpf_busca else url_for('listar_clientes', pagina=pagina - 1) }}">← Anterior</a>
+                    {% else %}
+                    <span class="cursor-not-allowed rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">← Anterior</span>
+                    {% endif %}
+                    {% if pagina < total_paginas %}
+                    <a class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800" href="{{ url_for('listar_clientes', pagina=pagina + 1, cpf=cpf_busca) if cpf_busca else url_for('listar_clientes', pagina=pagina + 1) }}">Próxima →</a>
+                    {% else %}
+                    <span class="cursor-not-allowed rounded-lg bg-blue-300 px-4 py-2 text-sm font-semibold text-white">Próxima →</span>
+                    {% endif %}
+                </div>
+            </nav>
         </section>
     </main>
+    <script>
+        document.querySelectorAll(".abrir-edicao-cliente").forEach((botao) => {
+            botao.addEventListener("click", () => {
+                const linhaEditor = botao.closest("tr").nextElementSibling;
+                const estavaAberto = !linhaEditor.hidden;
+
+                document.querySelectorAll(".editor-row").forEach((linha) => {
+                    linha.hidden = true;
+                    const botaoLinha = linha.previousElementSibling.querySelector(".abrir-edicao-cliente");
+                    botaoLinha.setAttribute("aria-expanded", "false");
+                    botaoLinha.textContent = "Editar";
+                });
+
+                if (!estavaAberto) {
+                    linhaEditor.hidden = false;
+                    botao.setAttribute("aria-expanded", "true");
+                    botao.textContent = "Fechar edição";
+                    linhaEditor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    linhaEditor.querySelector('input[name="nome"]').focus({ preventScroll: true });
+                }
+            });
+        });
+
+        document.querySelectorAll(".fechar-edicao-cliente").forEach((botao) => {
+            botao.addEventListener("click", () => {
+                const linhaEditor = botao.closest("tr");
+                linhaEditor.hidden = true;
+                const botaoLinha = linhaEditor.previousElementSibling.querySelector(".abrir-edicao-cliente");
+                botaoLinha.setAttribute("aria-expanded", "false");
+                botaoLinha.textContent = "Editar";
+            });
+        });
+    </script>
 </body>
 </html>
